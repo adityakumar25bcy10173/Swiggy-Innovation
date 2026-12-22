@@ -1,18 +1,1213 @@
-import{useEffect,useMemo,useState}from'react';import{ArrowDown,ArrowRight,Check,ChevronDown,Clock3,Flame,Heart,HelpCircle,Home,MapPin,Menu,Moon,PackageCheck,Search,ShieldCheck,Sun,Truck,Utensils,Users,Waypoints,X}from'lucide-react';
-type Booking={orderCode:string;pickupAddress:string;pickupDetails:string;pickupName:string;pickupPhone:string;dropAddress:string;destinationName:string;recipientName:string;recipientPhone:string;date:string;slot:string;count:number;instructions:string;distanceKm:number;price:number;statusIndex:number};
-const stages=['Booking confirmed','Partner assigned','Arriving at pickup','Tiffin collected','Out for delivery','Delivered successfully'];const slots=['11:00 AM – 11:30 AM','11:30 AM – 12:00 PM','12:00 PM – 12:30 PM','12:30 PM – 1:00 PM','1:00 PM – 1:30 PM'];const icons=[Check,Users,MapPin,PackageCheck,Truck,Heart];const steps:[string,string,string,typeof Heart][]=[['01','Book a tiffin','Share the pickup and campus details.',Utensils],['02','Partner assigned','A nearby delivery partner accepts the trip.',Users],['03','Picked up with care','Your sealed tiffin gets its own order label.',PackageCheck],['04','Delivered to campus','A little taste of home reaches their hands.',Heart]];
-const benefits:[typeof Heart,string,string,string][]=[[Heart,'For students','A taste of home, without missing class.','Less lunchtime travel · Family connection'],[Home,'For families','Send homemade food with confidence.','Easy booking · Trackable delivery'],[Truck,'For delivery partners','More meaningful, scheduled routes.','Incremental earnings · Clustered trips'],[Flame,'For Swiggy','A new way to bring people closer.','More engagement · Better utilisation']];
-const initial={pickupAddress:'',pickupDetails:'',pickupName:'',pickupPhone:'',dropAddress:'',destinationName:'',recipientName:'',recipientPhone:'',date:new Date(Date.now()+86400000).toISOString().slice(0,10),slot:slots[2],count:1,instructions:''};
-export default function App(){const[dark,setDark]=useState(false),[form,setForm]=useState(initial),[booking,setBooking]=useState<Booking|null>(()=>{try{return JSON.parse(localStorage.getItem('tiffinBooking')||'null')}catch{return null}}),[error,setError]=useState(''),[view,setView]=useState<'book'|'track'>('book'),[plan,setPlan]=useState('Weekly Tiffin'),[toast,setToast]=useState('');useEffect(()=>{const saved=localStorage.getItem('tiffinTheme');setDark(saved?saved==='dark':matchMedia('(prefers-color-scheme: dark)').matches)},[]);useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light';localStorage.setItem('tiffinTheme',dark?'dark':'light')},[dark]);const price=useMemo(()=>35+6*8+Math.max(0,Number(form.count)-1)*10,[form.count]);const change=(k:string,v:string|number)=>setForm(f=>({...f,[k]:v}));function notify(s:string){setToast(s);setTimeout(()=>setToast(''),2800)}
-async function submit(e:React.FormEvent){e.preventDefault();setError('');if(Object.values(form).some(v=>String(v).trim()==='')){setError('Please fill every required field before continuing.');return}if(form.pickupAddress.trim().toLowerCase()===form.dropAddress.trim().toLowerCase()){setError('Pickup and destination addresses must be different.');return}if(!/^\d{10}$/.test(form.pickupPhone)||!/^\d{10}$/.test(form.recipientPhone)){setError('Enter a valid 10-digit mobile number.');return}const b:Booking={...form,orderCode:`TIF-${Math.random().toString(36).slice(2,8).toUpperCase()}`,count:Number(form.count),distanceKm:6,price,statusIndex:0};try{const r=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(r.ok){const d=await r.json();Object.assign(b,d.booking)}else{const d=await r.json();if(d.error)setError(d.error)}}catch{}setBooking(b);localStorage.setItem('tiffinBooking',JSON.stringify(b));setView('track');notify('Your tiffin journey is on its way.')}
-async function advance(){if(!booking)return;const next=Math.min(5,booking.statusIndex+1);try{await fetch(`/api/bookings/${booking.orderCode}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({statusIndex:next})})}catch{}const b={...booking,statusIndex:next};setBooking(b);localStorage.setItem('tiffinBooking',JSON.stringify(b));if(next===5)notify('Delivered with love. Enjoy your meal!')}
-const field=(label:string,key:keyof typeof initial,placeholder:string,type='text',required=true)=><label className="field"><span>{label}{required?' *':''}</span><input required={required} type={type} value={form[key] as string|number} placeholder={placeholder} onChange={e=>change(key,e.target.value)}/></label>;
-return <main><header className="nav"><a className="brand" href="#top"><span className="brandmark">s</span><span>swiggy<span className="orange">tiffin</span></span></a><button className="location" onClick={()=>notify('Delivering across Bengaluru')}><MapPin size={16}/><span>Bengaluru</span><ChevronDown size={14}/></button><nav><a href="#book">Food</a><a href="#plans">Dineout</a><a className="active" href="#top">Tiffin</a></nav><div className="navright"><button className="iconbtn" aria-label="Search" onClick={()=>document.getElementById('book')?.scrollIntoView({behavior:'smooth'})}><Search/></button><a href="#help" className="help"><HelpCircle size={18}/> Help</a><button className="iconbtn" aria-label="Toggle theme" onClick={()=>setDark(!dark)}>{dark?<Sun/>:<Moon/>}</button><button className="login" onClick={()=>notify('Welcome to Swiggy Tiffin')}>Sign in</button><button className="hamb"><Menu/></button></div></header>
-<section className="hero wrap" id="top"><div className="herotext"><div className="eyebrow"><span/> A LITTLE BIT OF HOME, RIGHT ON TIME</div><h1>Your home-cooked<br/>meals, <em>delivered</em><br/>to your campus.</h1><p>Missing ghar ka khana? Let your family send homemade food directly to your college, hostel or workplace.</p><div className="heroactions"><a className="primary" href="#book">Send a tiffin <ArrowRight size={18}/></a><a className="secondary" href="#how">How it works <ArrowDown size={16}/></a></div><div className="trust"><div className="avatars"><i>R</i><i>A</i><i>M</i></div><span><b>Loved by 2,400+ families</b><small>Across Bengaluru campuses</small></span></div></div><div className="heroart"><div className="sunwash"/><div className="route-label label-home"><span><Home/></span><b>Made with love</b><small>Home kitchen · Indiranagar</small></div><svg className="routecurve" viewBox="0 0 500 260" fill="none"><path d="M32 205C120 15 343 11 467 116" stroke="#FC8019" strokeWidth="2" strokeDasharray="6 8"/><circle cx="32" cy="205" r="5" fill="#FC8019"/><circle cx="467" cy="116" r="5" fill="#FC8019"/></svg><div className="foodbox"><div className="boxlid"><span>GHAR KA KHANA</span><Heart size={15}/></div><div className="thali"><div className="curry"/><div className="rice"/><div className="roti"/><div className="sabzi"/></div><div className="boxbase"><span>made with <b>♥</b></span></div></div><div className="partner"><div className="partnerface">🧑🏽</div><span><b>Meet your delivery partner</b><small>On the way to campus</small></span><span className="live">LIVE</span></div><div className="route-label label-dest"><span><MapPin/></span><b>Your campus</b><small>Delivery with care</small></div><div className="spark s1">✳</div><div className="spark s2">✦</div><div className="floating">⌁ <b>Fresh from home</b></div></div></section>
-<section className="proof wrap"><div><strong>01</strong><span>Home cooked<small>Every meal, made with love</small></span></div><div><strong>02</strong><span>Campus ready<small>To your gate, right on time</small></span></div><div><strong>03</strong><span>Track every step<small>Home to desk, in real time</small></span></div><div><strong>04</strong><span>Made for your people<small>Families stay close, always</small></span></div></section>
-<section className="booking section" id="book"><div className="wrap"><div className="sectionhead"><div><span className="eyebrow">THE JOURNEY STARTS HERE</span><h2>Send a little love.<br/><em>We’ll take it from here.</em></h2></div><p>One easy booking to get that familiar taste<br/>from home to right where you are.</p></div><form onSubmit={submit} className="formgrid"><div className="address-card pickup"><div className="cardhead"><span className="stepnum">01</span><span className="pin green"><Home size={19}/></span><div><b>Pickup from home</b><small>Where the good stuff begins</small></div><span className="required">SENDER</span></div><div className="fields">{field('Home address','pickupAddress','e.g. 14, 12th Main, Indiranagar')}{field('House / flat & landmark','pickupDetails','e.g. Flat 3B, near Metro station')}{field('Sender name','pickupName','Name and 10-digit phone')}{field('Sender phone','pickupPhone','10-digit mobile number','tel')}</div><div className="route-down"><ArrowDown size={15}/></div></div><div className="address-card destination"><div className="cardhead"><span className="stepnum">02</span><span className="pin orangebg"><MapPin size={19}/></span><div><b>Deliver to</b><small>Right where they need you</small></div><span className="required">RECIPIENT</span></div><div className="fields">{field('College / office / hostel','destinationName','e.g. Christ University, Block B')}{field('Full destination address','dropAddress','Campus gate, road, area')}{field('Recipient name','recipientName','Who’s waiting for lunch?')}{field('Recipient phone','recipientPhone','10-digit mobile number','tel')}</div></div><div className="delivery-card"><div className="cardhead"><span className="stepnum">03</span><span className="pin pale"><Clock3 size={19}/></span><div><b>Plan the delivery</b><small>Pick a time that works for them</small></div></div><div className="deliveryfields">{field('Delivery date','date','Date','date')}<label className="field"><span>Preferred time slot *</span><select value={form.slot} onChange={e=>change('slot',e.target.value)}>{slots.map(s=><option key={s}>{s}</option>)}</select></label><label className="field"><span>Number of tiffins *</span><select value={form.count} onChange={e=>change('count',Number(e.target.value))}>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n} {n===1?'tiffin':'tiffins'}</option>)}</select></label><label className="field"><span>Delivery instructions</span><input value={form.instructions} onChange={e=>change('instructions',e.target.value)} placeholder="Gate, floor, or a little note"/></label></div></div><aside className="fare-card"><div className="faretop"><div><span className="eyebrow">CLEAR, SIMPLE, FAIR</span><h3>Your delivery estimate</h3></div><span className="estimate">ILLUSTRATIVE</span></div><div className="distance"><Waypoints size={18}/><span>Estimated route</span><b>~6 km</b></div><div className="fareline"><span>Base delivery</span><span>₹35</span></div><div className="fareline"><span>Distance · 6 km × ₹8</span><span>₹48</span></div>{Number(form.count)>1&&<div className="fareline"><span>Extra tiffins · {Number(form.count)-1} × ₹10</span><span>₹{(Number(form.count)-1)*10}</span></div>}<div className="faretotal"><span>Estimated total</span><b>₹{price}</b></div><p className="disclaimer">Prototype estimate only. This is not an actual Swiggy price.</p>{error&&<div className="error">{error}</div>}<button className="primary submit" type="submit">Confirm tiffin booking <ArrowRight size={18}/></button><div className="safe"><ShieldCheck size={15}/> Your details stay safe with us</div></aside></form></div></section>
-<section className="how wrap section" id="how"><div className="sectionhead"><div><span className="eyebrow">A SIMPLE FOUR-STEP JOURNEY</span><h2>From their kitchen<br/><em>to your happy place.</em></h2></div><p>Powered by the care of dabbawalas,<br/>with a little Swiggy magic.</p></div><div className="steps">{steps.map(([n,t,d,I])=><article className="step" key={n}><div className="stepicon"><I size={24}/><span>{n}</span></div><h3>{t}</h3><p>{d}</p></article>)}</div></section>
-<section className="why"><div className="wrap"><div className="sectionhead"><div><span className="eyebrow">WHY TIFFIN, WHY NOW</span><h2>Good things travel<br/><em>both ways.</em></h2></div><p>A little more connection at lunchtime.<br/>A little more purpose in every trip.</p></div><div className="benefits">{benefits.map(([I,t,d,tag])=><article key={t}><I size={22}/><h3>{t}</h3><p>{d}</p><small>{tag}</small></article>)}</div></div></section>
-<section className="plans wrap section" id="plans"><div className="sectionhead"><div><span className="eyebrow">MAKE IT A LITTLE ROUTINE</span><h2>Home feels better<br/><em>when it’s a habit.</em></h2></div><p>Sample plans for regular delivery.<br/>Pick what feels right for your family.</p></div><div className="planrow">{[['Single Delivery','One lovely lunch, whenever you need it.','₹91','per delivery','Pay as you go'],['Weekly Tiffin','A week of home-cooked happiness.','₹599','per week','Save up to 12%'],['Monthly Tiffin','Your people, looked after all month.','₹2,199','per month','Save up to 20%']].map(([title,desc,amount,per,note],i)=><article className={`plan ${plan===title?'selected':''} ${i===1?'popular':''}`} key={title}>{i===1&&<span className="popular-tag">FAMILY FAVOURITE</span>}<span className="planicon">{i===0?<Utensils/>:i===1?<Heart/>:<Flame/>}</span><h3>{title}</h3><p>{desc}</p><div className="amount">{amount}<small> {per}</small></div><span className="save">{note}</span><button onClick={()=>{setPlan(title);notify(`${title} selected — sample plan only`)}}>{plan===title?<><Check size={16}/> Selected</>:'Choose plan'}</button></article>)}</div><p className="plan-note">Demonstrative pricing only. These are not actual Swiggy offers.</p></section>
-<section className="closing wrap"><div><span className="eyebrow">A LITTLE LOVE GOES A LONG WAY</span><h2>They’ll taste the love<br/>in every <em>bite.</em></h2><a className="primary" href="#book">Send a tiffin <ArrowRight size={17}/></a></div><div className="closingart"><div>🥘</div><span>FROM HOME</span><ArrowRight/><span>TO THEIR HEART</span><Heart fill="currentColor"/></div></section><footer id="help"><div className="wrap foot"><div><a className="brand" href="#top"><span className="brandmark">s</span><span>swiggy<span className="orange">tiffin</span></span></a><p>From home to desk.<br/>Ghar ka khana, apno tak.</p><small>Independent hackathon concept prototype.<br/>Not an officially launched Swiggy service.</small></div><div><b>Explore</b><a href="#how">How it works</a><a href="#plans">Sample plans</a><a href="#book">Send a tiffin</a></div><div><b>Need a hand?</b><a href="#help">Help & support</a><a href="#help">Safety</a><a href="mailto:hello@example.com">Contact</a></div><div><span className="footnote">Made with care, for the ones<br/>who make our day. <Heart size={14}/></span><small>© 2026 Swiggy Tiffin Concept</small></div></div></footer>{booking&&view==='track'&&<div className="overlay" onClick={()=>setView('book')}><div className="modal" onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setView('book')}><X/></button><div className="modalhead"><span className="eyebrow">YOUR TIFFIN JOURNEY</span><h2>{booking.statusIndex===5?'Delivered with love.':'It’s on its way.'}</h2><p>Tracking is simulated for this prototype.</p><span className="orderid">ORDER · {booking.orderCode}</span></div><div className="trackroute"><div className="trackline"><span style={{height:`${booking.statusIndex*20}%`}}/></div>{stages.map((s,i)=>{const I=icons[i];return <div className={`trackstage ${i<=booking.statusIndex?'done':''} ${i===booking.statusIndex?'current':''}`} key={s}><span><I size={16}/></span><b>{s}</b>{i===booking.statusIndex&&<small>NOW</small>}</div>})}</div><div className="partnerbox"><span className="partnerface">🧑🏽</span><span><b>{booking.statusIndex===5?'Delivered to':'Your partner · Ravi K.'}</b><small>{booking.statusIndex===5?'Enjoy your homemade meal':'⭐ 4.9 · Delivery partner'}</small></span><span className="eta">{booking.statusIndex===5?'DONE':'~24 min'}</span></div><div className="trackaddresses"><div><MapPin size={15}/><span><small>PICKUP</small><b>{booking.pickupAddress}</b></span></div><ArrowDown size={15}/><div><MapPin size={15}/><span><small>DELIVER TO · {booking.recipientName}</small><b>{booking.destinationName} · {booking.dropAddress}</b></span></div></div><div className="route-map"><div className="map-head"><b>Route preview</b><span>SIMULATED MAP</span></div><svg viewBox="0 0 360 104" role="img" aria-label="Simulated route from home to campus"><path className="map-road" d="M20 82 C75 75 73 20 135 28 S200 85 248 57 298 25 340 35"/><path className="map-progress" style={{strokeDasharray:`${booking.statusIndex*10}% 100%`}} d="M20 82 C75 75 73 20 135 28 S200 85 248 57 298 25 340 35"/><circle cx="20" cy="82" r="7" className="map-pin-home"/><circle cx="340" cy="35" r="7" className="map-pin-dest"/><text x="13" y="101">HOME</text><text x="307" y="20">CAMPUS</text><circle cx={booking.statusIndex<3?120:booking.statusIndex<5?245:340} cy={booking.statusIndex<3?28:booking.statusIndex<5?57:35} r="9" className="map-rider"/></svg><div className="eta-line"><span><Clock3 size={13}/> {booking.statusIndex===5?"Arrived":"~24 min estimated"}</span><b>6.0 km</b></div></div><div className="trackmeta"><span>{booking.slot}</span><b>₹{booking.price}</b></div>{booking.statusIndex===5&&<div className="handoff"><div className="qr" aria-label="Demo handoff QR pattern"><i/><i/><i/><i/></div><span><b>Handoff confirmed</b><small>Demo recipient receipt · {booking.recipientName}</small></span><Check size={17}/></div>}<button className="primary submit" disabled={booking.statusIndex===5} onClick={advance}>{booking.statusIndex===5?'Successfully delivered':<>Advance demo status <ArrowRight size={17}/></>}</button><button className="textbutton" onClick={()=>{setView('book');notify('Ready to book another tiffin')}}>Book another tiffin</button></div></div>}{toast&&<div className="toast"><Check size={17}/>{toast}</div>}</main>}
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Activity,
+  ArrowDown,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Clock3,
+  Flame,
+  Heart,
+  HelpCircle,
+  Home,
+  KeyRound,
+  Layers,
+  MapPin,
+  Menu,
+  Moon,
+  Search,
+  ShieldCheck,
+  Sun,
+  Truck,
+  Utensils,
+  Waypoints,
+  X,
+} from 'lucide-react';
+import {
+  createBooking,
+  fetchBookingByToken,
+  fetchMeta,
+  fetchRouteQuote,
+  fetchSlotAvailability,
+} from './api';
+import { LocationSearchInput } from './components/LocationSearchInput';
+import { OpsDrawer } from './components/OpsDrawer';
+import { RouteMap } from './components/RouteMap';
+import { TrackingModal } from './components/TrackingModal';
+import type {
+  BookingDTO,
+  BookingSession,
+  DemoOtps,
+  PlaceSuggestion,
+  PricingBreakdown,
+  Role,
+  RouteInfo,
+  SlotInfo,
+} from './types';
 
+const DEFAULT_SLOTS = [
+  '11:00 AM – 11:30 AM',
+  '11:30 AM – 12:00 PM',
+  '12:00 PM – 12:30 PM',
+  '12:30 PM – 1:00 PM',
+  '1:00 PM – 1:30 PM',
+];
+
+const DEFAULT_HUBS: PlaceSuggestion[] = [
+  {
+    name: 'Indiranagar 12th Main',
+    label: 'Indiranagar 12th Main, Bengaluru',
+    lat: 12.9719,
+    lng: 77.6412,
+    kind: 'home',
+  },
+  {
+    name: 'Koramangala 4th Block',
+    label: 'Koramangala 4th Block, Bengaluru',
+    lat: 12.9352,
+    lng: 77.6245,
+    kind: 'home',
+  },
+  {
+    name: 'Jayanagar 4th Block',
+    label: 'Jayanagar 4th Block, Bengaluru',
+    lat: 12.9255,
+    lng: 77.5838,
+    kind: 'home',
+  },
+  {
+    name: 'Christ University Central Campus',
+    label: 'Christ University, Hosur Road, Bengaluru',
+    lat: 12.9345,
+    lng: 77.6061,
+    kind: 'campus',
+  },
+  {
+    name: 'RV College of Engineering',
+    label: 'RV College of Engineering, Mysore Rd, Bengaluru',
+    lat: 12.9237,
+    lng: 77.4987,
+    kind: 'campus',
+  },
+  {
+    name: 'IISc Main Gate',
+    label: 'Indian Institute of Science, Malleshwaram, Bengaluru',
+    lat: 13.0219,
+    lng: 77.5671,
+    kind: 'campus',
+  },
+];
+
+const STEPS: [string, string, string, typeof Heart][] = [
+  ['01', 'Pin & book', 'Search real addresses or drag pins on the Bengaluru map.', Utensils],
+  ['02', 'Batch & assign', 'Geohash corridors cluster lunches and assign the nearest rider.', Layers],
+  ['03', 'OTP + sealed pickup', 'Pickup OTP, 250m geofence & tamper-evident seal verify handoff.', KeyRound],
+  ['04', 'Live road tracking', 'SSE streams real route progress, ETA & thermal SLA to campus.', Heart],
+];
+
+const BENEFITS: [typeof Heart, string, string, string][] = [
+  [Heart, 'For students', 'A taste of home, without missing class.', 'Live ETA · Thermal SLA'],
+  [Home, 'For families', 'Send homemade food with confidence.', 'Dual OTP · Tamper-evident seal'],
+  [Truck, 'For delivery partners', 'More meaningful, scheduled routes.', 'Geohash batching · Fair trips'],
+  [Flame, 'For Swiggy', 'System-grade reliability at lunch scale.', 'FSM · Idempotency · Audit logs'],
+];
+
+const ARCHITECTURE_HIGHLIGHTS: [typeof Heart, string, string][] = [
+  [Waypoints, 'OSRM Routing + Circuit Breaker', 'Real driving polylines cached server-side with Haversine fallback.'],
+  [Layers, 'Dabbawala Geohash Batching', 'Clusters same-slot corridor trips into shared batches with savings.'],
+  [ShieldCheck, 'Dual OTP + RBAC + Geofence', 'scrypt-hashed OTPs, capability tokens, phone masking & 250m checks.'],
+  [Activity, 'SSE + Outbox + Idempotency', 'Real-time event streams, async job queue & safe retry keys.'],
+];
+
+function newIdempotencyKey(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function getInitialDate(): string {
+  return new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+}
+
+const SESSION_STORAGE_KEY = 'tiffinSession';
+
+export default function App() {
+  const [dark, setDark] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [opsOpen, setOpsOpen] = useState(false);
+  const [slots, setSlots] = useState<string[]>(DEFAULT_SLOTS);
+  const [hubs, setHubs] = useState<PlaceSuggestion[]>(DEFAULT_HUBS);
+  const [slotInfo, setSlotInfo] = useState<SlotInfo[]>([]);
+  const [toast, setToast] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [plan, setPlan] = useState('Weekly Tiffin');
+  const [pickMode, setPickMode] = useState<'pickup' | 'drop' | null>(null);
+
+  const [form, setForm] = useState({
+    pickupAddress: DEFAULT_HUBS[0].label,
+    pickupDetails: '',
+    pickupName: '',
+    pickupPhone: '',
+    pickupLat: DEFAULT_HUBS[0].lat,
+    pickupLng: DEFAULT_HUBS[0].lng,
+    destinationName: DEFAULT_HUBS[3].name,
+    dropAddress: DEFAULT_HUBS[3].label,
+    recipientName: '',
+    recipientPhone: '',
+    dropLat: DEFAULT_HUBS[3].lat,
+    dropLng: DEFAULT_HUBS[3].lng,
+    date: getInitialDate(),
+    slot: DEFAULT_SLOTS[2],
+    count: 1,
+    instructions: '',
+  });
+
+  const [routeInfo, setRouteInfo] = useState<RouteInfo>({
+    distanceKm: 6.0,
+    durationMin: 22,
+    polyline: [
+      [DEFAULT_HUBS[0].lat, DEFAULT_HUBS[0].lng],
+      [DEFAULT_HUBS[3].lat, DEFAULT_HUBS[3].lng],
+    ],
+    source: 'fallback',
+    cached: false,
+  });
+  const [pricing, setPricing] = useState<PricingBreakdown>({
+    baseFee: 35,
+    distanceFee: 48,
+    extraTiffinFee: 0,
+    surgeFee: 0,
+    batchDiscount: 0,
+    total: 83,
+  });
+  const [routeLoading, setRouteLoading] = useState(false);
+
+  const [session, setSession] = useState<BookingSession | null>(() => {
+    try {
+      const saved = localStorage.getItem(SESSION_STORAGE_KEY);
+      return saved ? (JSON.parse(saved) as BookingSession) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [booking, setBooking] = useState<BookingDTO | null>(null);
+  const [demoOtps, setDemoOtps] = useState<DemoOtps | null>(null);
+  const [view, setView] = useState<'book' | 'track'>('book');
+  const idempotencyKeyRef = useRef<string>(newIdempotencyKey());
+  const toastTimerRef = useRef<number | null>(null);
+
+  const notify = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(''), 3200);
+  }, []);
+
+  // Theme init & persist (only theme preference, no PII)
+  useEffect(() => {
+    const saved = localStorage.getItem('tiffinTheme');
+    setDark(saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    localStorage.setItem('tiffinTheme', dark ? 'dark' : 'light');
+  }, [dark]);
+
+  // Persist ONLY minimal capability-token session (NO addresses or phones in localStorage!)
+  useEffect(() => {
+    if (session) {
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    } else {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+    }
+  }, [session]);
+
+  // Load metadata (slots + curated hubs)
+  useEffect(() => {
+    fetchMeta()
+      .then((meta) => {
+        if (meta.slots?.length) setSlots(meta.slots);
+        if (meta.hubs?.length) setHubs(meta.hubs);
+      })
+      .catch(() => {
+        // Keep local defaults gracefully
+      });
+  }, []);
+
+  // Handle shared read-only tracking deep link: ?track=<recipientToken>
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sharedToken = params.get('track');
+    if (sharedToken) {
+      fetchBookingByToken(sharedToken)
+        .then((res) => {
+          const sharedSession: BookingSession = {
+            orderCode: res.booking.orderCode,
+            tokens: { recipientToken: sharedToken },
+            activeRole: 'recipient',
+          };
+          setSession(sharedSession);
+          setBooking(res.booking);
+          setDemoOtps(null);
+          setView('track');
+          notify(`Opened live tracking for ${res.booking.orderCode}`);
+        })
+        .catch(() => {
+          notify('Tracking link is invalid or expired.');
+        });
+      return;
+    }
+
+    // Restore active session booking if tokens exist
+    if (session) {
+      const token =
+        session.activeRole === 'sender'
+          ? session.tokens.senderToken
+          : session.activeRole === 'recipient'
+            ? session.tokens.recipientToken
+            : session.tokens.partnerToken;
+      if (token) {
+        fetchBookingByToken(token)
+          .then((res) => setBooking(res.booking))
+          .catch(() => {
+            setSession(null);
+            setBooking(null);
+          });
+      }
+    }
+  }, []);
+
+  // Live route polyline & server-side fare quote
+  useEffect(() => {
+    let active = true;
+    setRouteLoading(true);
+    fetchRouteQuote({
+      pickupLat: form.pickupLat,
+      pickupLng: form.pickupLng,
+      dropLat: form.dropLat,
+      dropLng: form.dropLng,
+      count: form.count,
+      slot: form.slot,
+    })
+      .then((res) => {
+        if (!active) return;
+        setRouteInfo(res.route);
+        setPricing(res.pricing);
+      })
+      .catch(() => {
+        // Keep previous estimate if offline
+      })
+      .finally(() => {
+        if (active) setRouteLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [form.pickupLat, form.pickupLng, form.dropLat, form.dropLng, form.count, form.slot]);
+
+  // Live slot capacity for selected date + pickup geohash zone
+  useEffect(() => {
+    let active = true;
+    fetchSlotAvailability(form.date, form.pickupLat, form.pickupLng)
+      .then((res) => {
+        if (active) setSlotInfo(res.slots);
+      })
+      .catch(() => {
+        // Non-fatal
+      });
+    return () => {
+      active = false;
+    };
+  }, [form.date, form.pickupLat, form.pickupLng, booking?.orderCode]);
+
+  const homePresets = useMemo(() => hubs.filter((h) => h.kind !== 'campus'), [hubs]);
+  const campusPresets = useMemo(() => hubs.filter((h) => h.kind === 'campus'), [hubs]);
+  const singleDeliveryBase = useMemo(() => pricing.baseFee + pricing.distanceFee, [pricing.baseFee, pricing.distanceFee]);
+
+  function updateField<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    idempotencyKeyRef.current = newIdempotencyKey();
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+
+    const requiredText: [string, string][] = [
+      [form.pickupAddress, 'Home pickup address'],
+      [form.pickupName, 'Sender name'],
+      [form.pickupPhone, 'Sender phone'],
+      [form.destinationName, 'College / office / hostel'],
+      [form.dropAddress, 'Destination address'],
+      [form.recipientName, 'Recipient name'],
+      [form.recipientPhone, 'Recipient phone'],
+      [form.date, 'Delivery date'],
+    ];
+    const missing = requiredText.find(([val]) => !String(val).trim());
+    if (missing) {
+      setError(`Please fill in ${missing[1]}.`);
+      return;
+    }
+    if (form.pickupAddress.trim().toLowerCase() === form.dropAddress.trim().toLowerCase()) {
+      setError('Pickup and destination addresses must be different.');
+      return;
+    }
+    const pDigits = form.pickupPhone.replace(/\D/g, '');
+    const rDigits = form.recipientPhone.replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(pDigits) || !/^[6-9]\d{9}$/.test(rDigits)) {
+      setError('Enter valid 10-digit Indian mobile numbers starting with 6–9.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await createBooking(
+        {
+          ...form,
+          pickupPhone: pDigits,
+          recipientPhone: rDigits,
+          count: Number(form.count),
+        },
+        idempotencyKeyRef.current
+      );
+
+      const newSession: BookingSession = {
+        orderCode: res.booking.orderCode,
+        tokens: res.tokens,
+        activeRole: 'sender',
+      };
+      setSession(newSession);
+      setBooking(res.booking);
+      setDemoOtps(res.demoOtps);
+      setView('track');
+      idempotencyKeyRef.current = newIdempotencyKey();
+      notify(
+        res.idempotentReplay
+          ? `Returned existing booking ${res.booking.orderCode} (idempotent replay).`
+          : `Confirmed ${res.booking.orderCode} · Batch ${res.batch.batchCode.slice(0, 18)}…`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create booking. Please retry.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleRoleSwitch(role: Role) {
+    setSession((prev) => (prev ? { ...prev, activeRole: role } : null));
+  }
+
+  function handleCancelAndReset() {
+    setSession(null);
+    setBooking(null);
+    setDemoOtps(null);
+    setView('book');
+  }
+
+  const slotLookup = new Map(slotInfo.map((s) => [s.slot, s]));
+
+  return (
+    <main>
+      <header className="nav">
+        <a className="brand" href="#top">
+          <span className="brandmark">s</span>
+          <span>
+            swiggy<span className="orange">tiffin</span>
+          </span>
+        </a>
+        <button className="location" onClick={() => notify('Live OSRM routing across Bengaluru')}>
+          <MapPin size={16} />
+          <span>Bengaluru</span>
+          <ChevronDown size={14} />
+        </button>
+        <nav>
+          <a href="#book">Send Tiffin</a>
+          <a href="#architecture">System Design</a>
+          <a href="#plans">Plans</a>
+          <a className="active" href="#top">
+            Live Map
+          </a>
+        </nav>
+        <div className="navright">
+          {booking && (
+            <button className="track-chip" onClick={() => setView('track')}>
+              <span className="live-dot" />
+              {booking.orderCode}
+            </button>
+          )}
+          <button
+            className="ops-chip"
+            aria-label="Open live ops console"
+            onClick={() => setOpsOpen(true)}
+          >
+            <Activity size={14} />
+            <span>Ops</span>
+          </button>
+          <button
+            className="iconbtn"
+            aria-label="Search pickup address"
+            onClick={() => document.getElementById('book')?.scrollIntoView({ behavior: 'smooth' })}
+          >
+            <Search />
+          </button>
+          <a href="#help" className="help">
+            <HelpCircle size={18} /> Help
+          </a>
+          <button
+            className="iconbtn"
+            aria-label="Toggle theme"
+            onClick={() => setDark((d) => !d)}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+          <button
+            className="hamb"
+            aria-label="Toggle menu"
+            onClick={() => setMobileMenuOpen((o) => !o)}
+          >
+            {mobileMenuOpen ? <X /> : <Menu />}
+          </button>
+        </div>
+      </header>
+
+      {mobileMenuOpen && (
+        <div className="mobile-drawer">
+          <a href="#book" onClick={() => setMobileMenuOpen(false)}>
+            Send a tiffin
+          </a>
+          <a href="#how" onClick={() => setMobileMenuOpen(false)}>
+            How it works
+          </a>
+          <a href="#architecture" onClick={() => setMobileMenuOpen(false)}>
+            System design & security
+          </a>
+          <a href="#plans" onClick={() => setMobileMenuOpen(false)}>
+            Sample plans
+          </a>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setOpsOpen(true);
+            }}
+          >
+            Open Live Ops Console
+          </button>
+          {booking && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setView('track');
+              }}
+            >
+              Track {booking.orderCode}
+            </button>
+          )}
+        </div>
+      )}
+
+      <section className="hero wrap" id="top">
+        <div className="herotext">
+          <div className="eyebrow">
+            <span /> A LITTLE BIT OF HOME, RIGHT ON TIME
+          </div>
+          <h1>
+            Your home-cooked
+            <br />
+            meals, <em>delivered</em>
+            <br />
+            to your campus.
+          </h1>
+          <p>
+            Missing ghar ka khana? Schedule homemade food from home to your college, hostel or
+            desk — backed by real road routing, geohash batching, dual OTP handoff, and live SSE
+            tracking.
+          </p>
+          <div className="heroactions">
+            <a className="primary" href="#book">
+              Send a tiffin <ArrowRight size={18} />
+            </a>
+            <button type="button" className="secondary secondary-btn" onClick={() => setOpsOpen(true)}>
+              <Activity size={16} /> Live Ops Console
+            </button>
+          </div>
+          <div className="trust">
+            <div className="avatars">
+              <i>R</i>
+              <i>A</i>
+              <i>M</i>
+            </div>
+            <span>
+              <b>Loved by 2,400+ families (concept metric)</b>
+              <small>Real Leaflet + OSRM map · Zero API keys required</small>
+            </span>
+          </div>
+        </div>
+
+        <div className="heroart">
+          <div className="sunwash" />
+          <div className="route-label label-home">
+            <span>
+              <Home />
+            </span>
+            <b>Made with love</b>
+            <small>Home kitchen · Indiranagar</small>
+          </div>
+          <svg className="routecurve" viewBox="0 0 500 260" fill="none">
+            <path
+              d="M32 205C120 15 343 11 467 116"
+              stroke="#FC8019"
+              strokeWidth="2"
+              strokeDasharray="6 8"
+            />
+            <circle cx="32" cy="205" r="5" fill="#FC8019" />
+            <circle cx="467" cy="116" r="5" fill="#FC8019" />
+          </svg>
+          <div className="foodbox">
+            <div className="boxlid">
+              <span>GHAR KA KHANA</span>
+              <Heart size={15} />
+            </div>
+            <div className="thali">
+              <div className="curry" />
+              <div className="rice" />
+              <div className="roti" />
+              <div className="sabzi" />
+            </div>
+            <div className="boxbase">
+              <span>
+                sealed & OTP verified <b>♥</b>
+              </span>
+            </div>
+          </div>
+          <div className="partner">
+            <div className="partnerface">🛵</div>
+            <span>
+              <b>Live road tracking</b>
+              <small>SSE + OSRM polyline</small>
+            </span>
+            <span className="live">LIVE</span>
+          </div>
+          <div className="route-label label-dest">
+            <span>
+              <MapPin />
+            </span>
+            <b>Your campus</b>
+            <small>250 m geofenced drop</small>
+          </div>
+          <div className="spark s1">✳</div>
+          <div className="spark s2">✦</div>
+          <div className="floating">
+            ⌁ <b>Thermal SLA: 60 min</b>
+          </div>
+        </div>
+      </section>
+
+      <section className="proof wrap">
+        <div>
+          <strong>01</strong>
+          <span>
+            Real road maps
+            <small>Leaflet + CARTO + OSRM routing</small>
+          </span>
+        </div>
+        <div>
+          <strong>02</strong>
+          <span>
+            Geohash batching
+            <small>Dabbawala corridor clustering</small>
+          </span>
+        </div>
+        <div>
+          <strong>03</strong>
+          <span>
+            Zero-trust handoff
+            <small>Dual scrypt OTP + seal + geofence</small>
+          </span>
+        </div>
+        <div>
+          <strong>04</strong>
+          <span>
+            Live SSE + FSM
+            <small>Strict states & immutable audit log</small>
+          </span>
+        </div>
+      </section>
+
+      <section className="booking section" id="book">
+        <div className="wrap">
+          <div className="sectionhead">
+            <div>
+              <span className="eyebrow">REAL ROUTE PICKER & SECURE BOOKING</span>
+              <h2>
+                Send a little love.
+                <br />
+                <em>We’ll route it for real.</em>
+              </h2>
+            </div>
+            <p>
+              Search addresses, drag the Home/Campus pins, or click on the map.
+              <br />
+              Distance & fare are computed strictly by the server.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="formgrid">
+            {/* Pickup Card */}
+            <div className="address-card pickup">
+              <div className="cardhead">
+                <span className="stepnum">01</span>
+                <span className="pin green">
+                  <Home size={19} />
+                </span>
+                <div>
+                  <b>Pickup from home</b>
+                  <small>Pin: {form.pickupLat.toFixed(4)}, {form.pickupLng.toFixed(4)}</small>
+                </div>
+                <span className="required">SENDER</span>
+              </div>
+              <div className="fields">
+                <LocationSearchInput
+                  label="Home address"
+                  value={form.pickupAddress}
+                  placeholder="Search area or street"
+                  presets={homePresets}
+                  onChange={(v) => updateField('pickupAddress', v)}
+                  onSelectPlace={(p) =>
+                    setForm((f) => ({
+                      ...f,
+                      pickupAddress: p.label,
+                      pickupLat: p.lat,
+                      pickupLng: p.lng,
+                    }))
+                  }
+                />
+                <label className="field">
+                  <span>House / flat & landmark</span>
+                  <input
+                    value={form.pickupDetails}
+                    placeholder="Optional: Flat 3B, near Metro"
+                    onChange={(e) => updateField('pickupDetails', e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>Sender name *</span>
+                  <input
+                    required
+                    value={form.pickupName}
+                    placeholder="e.g. Sunita Sharma"
+                    onChange={(e) => updateField('pickupName', e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>Sender phone *</span>
+                  <input
+                    required
+                    type="tel"
+                    inputMode="numeric"
+                    value={form.pickupPhone}
+                    placeholder="10-digit mobile (e.g. 9876543210)"
+                    onChange={(e) => updateField('pickupPhone', e.target.value)}
+                  />
+                </label>
+              </div>
+              <div className="preset-row">
+                {homePresets.slice(0, 3).map((h) => (
+                  <button
+                    key={h.name}
+                    type="button"
+                    onClick={() =>
+                      setForm((f) => ({
+                        ...f,
+                        pickupAddress: h.label,
+                        pickupLat: h.lat,
+                        pickupLng: h.lng,
+                      }))
+                    }
+                  >
+                    {h.name.split(' ')[0]}
+                  </button>
+                ))}
+              </div>
+              <div className="route-down">
+                <ArrowDown size={15} />
+              </div>
+            </div>
+
+            {/* Destination Card */}
+            <div className="address-card destination">
+              <div className="cardhead">
+                <span className="stepnum">02</span>
+                <span className="pin orangebg">
+                  <MapPin size={19} />
+                </span>
+                <div>
+                  <b>Deliver to</b>
+                  <small>Pin: {form.dropLat.toFixed(4)}, {form.dropLng.toFixed(4)}</small>
+                </div>
+                <span className="required">RECIPIENT</span>
+              </div>
+              <div className="fields">
+                <label className="field">
+                  <span>College / office / hostel *</span>
+                  <input
+                    required
+                    value={form.destinationName}
+                    placeholder="e.g. Christ University, Block B"
+                    onChange={(e) => updateField('destinationName', e.target.value)}
+                  />
+                </label>
+                <LocationSearchInput
+                  label="Full destination address"
+                  value={form.dropAddress}
+                  placeholder="Search campus or tech park"
+                  presets={campusPresets}
+                  onChange={(v) => updateField('dropAddress', v)}
+                  onSelectPlace={(p) =>
+                    setForm((f) => ({
+                      ...f,
+                      destinationName: p.name,
+                      dropAddress: p.label,
+                      dropLat: p.lat,
+                      dropLng: p.lng,
+                    }))
+                  }
+                />
+                <label className="field">
+                  <span>Recipient name *</span>
+                  <input
+                    required
+                    value={form.recipientName}
+                    placeholder="Who’s waiting for lunch?"
+                    onChange={(e) => updateField('recipientName', e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>Recipient phone *</span>
+                  <input
+                    required
+                    type="tel"
+                    inputMode="numeric"
+                    value={form.recipientPhone}
+                    placeholder="10-digit mobile (e.g. 9876543211)"
+                    onChange={(e) => updateField('recipientPhone', e.target.value)}
+                  />
+                </label>
+              </div>
+              <div className="preset-row">
+                {campusPresets.slice(0, 3).map((c) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    onClick={() =>
+                      setForm((f) => ({
+                        ...f,
+                        destinationName: c.name,
+                        dropAddress: c.label,
+                        dropLat: c.lat,
+                        dropLng: c.lng,
+                      }))
+                    }
+                  >
+                    {c.name.split(' ')[0]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Interactive Real Map Picker (Full Width) */}
+            <div className="map-picker-card">
+              <div className="map-picker-head">
+                <div>
+                  <b>Interactive route preview</b>
+                  <small>
+                    Drag the green <b>H</b> or orange <b>C</b> pin — or choose pick mode and click
+                    the map.
+                  </small>
+                </div>
+                <div className="map-mode-pills">
+                  <button
+                    type="button"
+                    className={pickMode === 'pickup' ? 'active green' : ''}
+                    onClick={() => setPickMode((m) => (m === 'pickup' ? null : 'pickup'))}
+                  >
+                    <Home size={12} /> Set Home pin
+                  </button>
+                  <button
+                    type="button"
+                    className={pickMode === 'drop' ? 'active orange' : ''}
+                    onClick={() => setPickMode((m) => (m === 'drop' ? null : 'drop'))}
+                  >
+                    <MapPin size={12} /> Set Campus pin
+                  </button>
+                  <span className={`route-source-badge ${routeInfo.source}`}>
+                    {routeLoading
+                      ? 'Routing…'
+                      : routeInfo.source === 'osrm'
+                        ? routeInfo.cached
+                          ? 'OSRM · Cached'
+                          : 'OSRM Live'
+                        : 'Haversine Fallback'}
+                  </span>
+                </div>
+              </div>
+              <RouteMap
+                pickup={[form.pickupLat, form.pickupLng]}
+                drop={[form.dropLat, form.dropLng]}
+                polyline={routeInfo.polyline}
+                dark={dark}
+                height={300}
+                draggablePins
+                pickMode={pickMode}
+                onPickupChange={(lat, lng) => {
+                  setForm((f) => ({ ...f, pickupLat: lat, pickupLng: lng }));
+                  setPickMode(null);
+                  idempotencyKeyRef.current = newIdempotencyKey();
+                }}
+                onDropChange={(lat, lng) => {
+                  setForm((f) => ({ ...f, dropLat: lat, dropLng: lng }));
+                  setPickMode(null);
+                  idempotencyKeyRef.current = newIdempotencyKey();
+                }}
+                labelPickup="Drag to adjust Home pickup"
+                labelDrop="Drag to adjust Campus drop"
+              />
+            </div>
+
+            {/* Delivery Plan Card */}
+            <div className="delivery-card">
+              <div className="cardhead">
+                <span className="stepnum">03</span>
+                <span className="pin pale">
+                  <Clock3 size={19} />
+                </span>
+                <div>
+                  <b>Plan the delivery</b>
+                  <small>Bounded lunch slot inventory per zone</small>
+                </div>
+              </div>
+              <div className="deliveryfields">
+                <label className="field">
+                  <span>Delivery date *</span>
+                  <input
+                    required
+                    type="date"
+                    value={form.date}
+                    onChange={(e) => updateField('date', e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>Preferred time slot *</span>
+                  <select
+                    value={form.slot}
+                    onChange={(e) => updateField('slot', e.target.value)}
+                  >
+                    {slots.map((s) => {
+                      const info = slotLookup.get(s);
+                      const suffix = info ? ` (${info.remaining} left)` : '';
+                      return (
+                        <option key={s} value={s} disabled={info?.status === 'full'}>
+                          {s}
+                          {suffix}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Number of tiffins *</span>
+                  <select
+                    value={form.count}
+                    onChange={(e) => updateField('count', Number(e.target.value))}
+                  >
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <option key={n} value={n}>
+                        {n} {n === 1 ? 'tiffin' : 'tiffins'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Delivery instructions</span>
+                  <input
+                    value={form.instructions}
+                    onChange={(e) => updateField('instructions', e.target.value)}
+                    placeholder="Optional: Gate, floor, or a note"
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* Fare Summary Card */}
+            <aside className="fare-card">
+              <div className="faretop">
+                <div>
+                  <span className="eyebrow">SERVER-VERIFIED QUOTE</span>
+                  <h3>Your delivery estimate</h3>
+                </div>
+                <span className="estimate">LIVE ROUTE</span>
+              </div>
+              <div className="distance">
+                <Waypoints size={18} />
+                <span>Road route · ~{routeInfo.durationMin} min</span>
+                <b>{routeInfo.distanceKm.toFixed(1)} km</b>
+              </div>
+              <div className="fareline">
+                <span>Base delivery</span>
+                <span>₹{pricing.baseFee}</span>
+              </div>
+              <div className="fareline">
+                <span>Distance · {routeInfo.distanceKm.toFixed(1)} km × ₹8</span>
+                <span>₹{pricing.distanceFee}</span>
+              </div>
+              {pricing.extraTiffinFee > 0 && (
+                <div className="fareline">
+                  <span>Extra tiffins · {form.count - 1} × ₹10</span>
+                  <span>₹{pricing.extraTiffinFee}</span>
+                </div>
+              )}
+              {pricing.batchDiscount > 0 && (
+                <div className="fareline discount">
+                  <span>Batch corridor discount</span>
+                  <span>−₹{pricing.batchDiscount}</span>
+                </div>
+              )}
+              <div className="faretotal">
+                <span>Estimated total</span>
+                <b>₹{pricing.total}</b>
+              </div>
+              <p className="disclaimer">
+                Protected by Idempotency-Key + server-side pricing. Prototype demo only.
+              </p>
+              {error && <div className="error">{error}</div>}
+              <button className="primary submit" type="submit" disabled={submitting}>
+                {submitting ? 'Securing booking…' : 'Confirm tiffin booking'}
+                <ArrowRight size={18} />
+              </button>
+              <div className="safe">
+                <ShieldCheck size={15} /> Masked phones · Dual scrypt OTP · Capability tokens
+              </div>
+            </aside>
+          </form>
+        </div>
+      </section>
+
+      <section className="how wrap section" id="how">
+        <div className="sectionhead">
+          <div>
+            <span className="eyebrow">A SIMPLE FOUR-STEP JOURNEY</span>
+            <h2>
+              From their kitchen
+              <br />
+              <em>to your happy place.</em>
+            </h2>
+          </div>
+          <p>
+            Inspired by Mumbai dabbawalas,
+            <br />
+            engineered with modern backend reliability.
+          </p>
+        </div>
+        <div className="steps">
+          {STEPS.map(([n, t, d, Icon]) => (
+            <article className="step" key={n}>
+              <div className="stepicon">
+                <Icon size={24} />
+                <span>{n}</span>
+              </div>
+              <h3>{t}</h3>
+              <p>{d}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="why" id="architecture">
+        <div className="wrap">
+          <div className="sectionhead">
+            <div>
+              <span className="eyebrow">SYSTEM DESIGN & SECURITY BUILT IN</span>
+              <h2>
+                Built like real infra,
+                <br />
+                <em>not just a mockup.</em>
+              </h2>
+            </div>
+            <button type="button" className="secondary secondary-btn" onClick={() => setOpsOpen(true)}>
+              Inspect live telemetry <ArrowRight size={16} />
+            </button>
+          </div>
+          <div className="benefits arch-grid">
+            {ARCHITECTURE_HIGHLIGHTS.map(([Icon, title, desc]) => (
+              <article key={title}>
+                <Icon size={22} />
+                <h3>{title}</h3>
+                <p>{desc}</p>
+                <small>Active in prototype</small>
+              </article>
+            ))}
+          </div>
+          <div className="benefits benefits-second">
+            {BENEFITS.map(([Icon, t, d, tag]) => (
+              <article key={t}>
+                <Icon size={22} />
+                <h3>{t}</h3>
+                <p>{d}</p>
+                <small>{tag}</small>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="plans wrap section" id="plans">
+        <div className="sectionhead">
+          <div>
+            <span className="eyebrow">MAKE IT A LITTLE ROUTINE</span>
+            <h2>
+              Home feels better
+              <br />
+              <em>when it’s a habit.</em>
+            </h2>
+          </div>
+          <p>
+            Sample plans for regular delivery.
+            <br />
+            Single Delivery reflects your live route estimate above.
+          </p>
+        </div>
+        <div className="planrow">
+          {[
+            ['Single Delivery', 'One lovely lunch, priced by real distance.', `₹${singleDeliveryBase}`, 'per delivery (1 tiffin)', 'Live route quote'],
+            ['Weekly Tiffin', 'A week of home-cooked happiness.', '₹599', 'per week', 'Save up to 12%'],
+            ['Monthly Tiffin', 'Your people, looked after all month.', '₹2,199', 'per month', 'Save up to 20%'],
+          ].map(([title, desc, amount, per, note], i) => (
+            <article
+              className={`plan ${plan === title ? 'selected' : ''} ${i === 1 ? 'popular' : ''}`}
+              key={title}
+            >
+              {i === 1 && <span className="popular-tag">FAMILY FAVOURITE</span>}
+              <span className="planicon">
+                {i === 0 ? <Utensils /> : i === 1 ? <Heart /> : <Flame />}
+              </span>
+              <h3>{title}</h3>
+              <p>{desc}</p>
+              <div className="amount">
+                {amount}
+                <small> {per}</small>
+              </div>
+              <span className="save">{note}</span>
+              <button
+                onClick={() => {
+                  setPlan(title);
+                  notify(`${title} selected — sample plan only`);
+                }}
+              >
+                {plan === title ? (
+                  <>
+                    <Check size={16} /> Selected
+                  </>
+                ) : (
+                  'Choose plan'
+                )}
+              </button>
+            </article>
+          ))}
+        </div>
+        <p className="plan-note">Demonstrative pricing only. These are not actual Swiggy offers.</p>
+      </section>
+
+      <section className="closing wrap">
+        <div>
+          <span className="eyebrow">A LITTLE LOVE GOES A LONG WAY</span>
+          <h2>
+            They’ll taste the love
+            <br />
+            in every <em>bite.</em>
+          </h2>
+          <a className="primary" href="#book">
+            Send a tiffin <ArrowRight size={17} />
+          </a>
+        </div>
+        <div className="closingart">
+          <div>🥘</div>
+          <span>FROM HOME</span>
+          <ArrowRight />
+          <span>TO THEIR HEART</span>
+          <Heart fill="currentColor" />
+        </div>
+      </section>
+
+      <footer id="help">
+        <div className="wrap foot">
+          <div>
+            <a className="brand" href="#top">
+              <span className="brandmark">s</span>
+              <span>
+                swiggy<span className="orange">tiffin</span>
+              </span>
+            </a>
+            <p>
+              From home to desk.
+              <br />
+              Ghar ka khana, apno tak.
+            </p>
+            <small>
+              Independent hackathon concept prototype.
+              <br />
+              Not an officially launched Swiggy service.
+            </small>
+          </div>
+          <div>
+            <b>Explore</b>
+            <a href="#book">Live Route Picker</a>
+            <a href="#how">How it works</a>
+            <a href="#architecture">System design</a>
+            <a href="#plans">Sample plans</a>
+          </div>
+          <div>
+            <b>Operations</b>
+            <a href="#book" onClick={(e) => { e.preventDefault(); setOpsOpen(true); }}>
+              Ops Console
+            </a>
+            <a href="#help">Security & Privacy</a>
+            <a href="mailto:hello@example.com">Contact</a>
+          </div>
+          <div>
+            <span className="footnote">
+              Made with care, for the ones
+              <br />
+              who make our day. <Heart size={14} />
+            </span>
+            <small>© 2026 Swiggy Tiffin Concept</small>
+          </div>
+        </div>
+      </footer>
+
+      {session && booking && view === 'track' && (
+        <TrackingModal
+          session={session}
+          initialBooking={booking}
+          demoOtps={demoOtps}
+          dark={dark}
+          onClose={() => setView('book')}
+          onNotify={notify}
+          onRoleSwitch={handleRoleSwitch}
+          onBookingUpdate={(updated) => setBooking(updated)}
+          onCancelAndReset={handleCancelAndReset}
+        />
+      )}
+
+      <OpsDrawer open={opsOpen} onClose={() => setOpsOpen(false)} />
+
+      {toast && (
+        <div className="toast">
+          <Check size={17} />
+          {toast}
+        </div>
+      )}
+    </main>
+  );
+}
