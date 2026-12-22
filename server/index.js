@@ -6,10 +6,22 @@ import rateLimit from 'express-rate-limit';
 import pg from 'pg';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { BENGALURU_HUBS, CITIES, SLOTS, STAGES } from './lib/constants.js';
+import {
+  BENGALURU_HUBS,
+  CITIES,
+  RETURN_SLOTS,
+  SLOTS,
+  STAGES,
+  SUBSCRIPTION_PLANS,
+} from './lib/constants.js';
 import { eventHub } from './lib/events.js';
+import {
+  createRazorpayOrder,
+  issueSandboxPayment,
+  verifyRazorpaySignature,
+} from './lib/payments.js';
 import { calculateFare, PRICING_CONFIG } from './lib/pricing.js';
 import { geocodePlaces, getRoutingHealth, resolveRoute } from './lib/routing.js';
 import { hashRequestBody, safeCompareStrings } from './lib/security.js';
@@ -17,10 +29,14 @@ import { HttpError, TiffinStore } from './lib/store.js';
 import {
   advanceStatusSchema,
   createBookingSchema,
+  createSubscriptionSchema,
   geocodeQuerySchema,
   locationUpdateSchema,
+  razorpayOrderSchema,
+  razorpayVerifySchema,
   routeRequestSchema,
   sealConfirmSchema,
+  skipDaySchema,
   slotQuerySchema,
   sosSchema,
   verifyOtpSchema,
@@ -230,8 +246,10 @@ app.get(
 app.get('/api/meta', (_req, res) => {
   res.json({
     slots: SLOTS,
+    returnSlots: RETURN_SLOTS,
     stages: STAGES,
     pricing: PRICING_CONFIG,
+    subscriptionPlans: SUBSCRIPTION_PLANS,
     cities: CITIES,
     hubs: BENGALURU_HUBS,
   });
@@ -260,6 +278,7 @@ app.post(
       count: body.count,
       slot: body.slot,
       isBatched: false,
+      returnTiffin: body.returnTiffin,
     });
     res.json({ route, pricing });
   })
@@ -302,6 +321,21 @@ app.post(
       }
     }
 
+    // Verify Razorpay payment signature if payment details are provided
+    if (input.razorpayOrderId || input.razorpayPaymentId || input.razorpaySignature) {
+      const check = verifyRazorpaySignature({
+        orderId: input.razorpayOrderId,
+        paymentId: input.razorpayPaymentId,
+        signature: input.razorpaySignature,
+      });
+      if (!check.valid) {
+        await store.logSecurityAudit(null, 'PAYMENT_SIGNATURE_INVALID', 'critical', 'sender', clientIp(req), {
+          orderId: input.razorpayOrderId,
+        });
+        throw new HttpError(402, check.reason, 'PAYMENT_SIGNATURE_INVALID');
+      }
+    }
+
     // Server ALWAYS resolves road distance & fare (ignores client price/distanceKm)
     const route = await resolveRoute(input.pickupLat, input.pickupLng, input.dropLat, input.dropLng);
     const existingBatchOrders = await store.checkExistingBatch(
@@ -317,6 +351,7 @@ app.post(
       count: input.count,
       slot: input.slot,
       isBatched: existingBatchOrders >= 1,
+      returnTiffin: input.returnTiffin,
     });
 
     const result = await store.createBooking(input, route, pricing, clientIp(req));
@@ -454,7 +489,173 @@ app.post(
   })
 );
 
-// 13. Live System Design & Ops telemetry (PII-free)
+// 13. Razorpay Test Checkout (server-calculated amount + HMAC-SHA256 verification)
+app.post(
+  '/api/payments/razorpay/order',
+  bookingLimiter,
+  asyncHandler(async (req, res) => {
+    const body = validate(razorpayOrderSchema, req.body);
+    let amountRupees = 0;
+
+    if (body.planName) {
+      const planMeta = SUBSCRIPTION_PLANS[body.planName];
+      amountRupees = planMeta.price + (body.returnTiffin ? planMeta.days * 12 : 0);
+    } else {
+      const route = await resolveRoute(body.pickupLat, body.pickupLng, body.dropLat, body.dropLng);
+      const pricing = calculateFare({
+        distanceKm: route.distanceKm,
+        count: body.count,
+        slot: body.slot,
+        returnTiffin: body.returnTiffin,
+      });
+      amountRupees = pricing.total;
+    }
+
+    const order = await createRazorpayOrder({
+      amountRupees,
+      receipt: `tif_${Date.now()}`,
+      notes: { planName: body.planName || 'single_booking' },
+    });
+    res.status(201).json(order);
+  })
+);
+
+app.post(
+  '/api/payments/razorpay/sandbox-pay',
+  bookingLimiter,
+  asyncHandler(async (req, res) => {
+    const orderId = String(req.body?.orderId || '').trim();
+    if (!orderId.startsWith('order_')) {
+      throw new HttpError(400, 'Invalid Razorpay test order ID.', 'INVALID_ORDER_ID');
+    }
+    res.json(issueSandboxPayment(orderId));
+  })
+);
+
+app.post(
+  '/api/payments/razorpay/verify',
+  bookingLimiter,
+  asyncHandler(async (req, res) => {
+    const body = validate(razorpayVerifySchema, req.body);
+    const result = verifyRazorpaySignature(body);
+    if (!result.valid) {
+      await store.logSecurityAudit(null, 'PAYMENT_SIGNATURE_INVALID', 'warn', 'sender', clientIp(req), {
+        orderId: body.orderId,
+      });
+      throw new HttpError(400, result.reason, 'INVALID_SIGNATURE');
+    }
+    res.json({ verified: true, orderId: body.orderId, paymentId: body.paymentId });
+  })
+);
+
+// 14. Weekly & Monthly Subscription Engine (Skip-a-Day + Pause + Dispatch)
+app.post(
+  '/api/subscriptions',
+  bookingLimiter,
+  asyncHandler(async (req, res) => {
+    const input = validate(createSubscriptionSchema, req.body);
+    if (input.razorpayOrderId || input.razorpayPaymentId || input.razorpaySignature) {
+      const check = verifyRazorpaySignature({
+        orderId: input.razorpayOrderId,
+        paymentId: input.razorpayPaymentId,
+        signature: input.razorpaySignature,
+      });
+      if (!check.valid) {
+        throw new HttpError(402, check.reason, 'PAYMENT_SIGNATURE_INVALID');
+      }
+    }
+    const planMeta = SUBSCRIPTION_PLANS[input.planName];
+    const result = await store.createSubscription(input, planMeta, clientIp(req));
+    res.status(201).json(result);
+  })
+);
+
+app.get(
+  '/api/subscriptions/:token',
+  asyncHandler(async (req, res) => {
+    const sub = await store.resolveSubscriptionByToken(req.params.token);
+    if (!sub) throw new HttpError(404, 'Subscription not found.', 'NOT_FOUND');
+    res.json({ subscription: store._serializeSub(sub) });
+  })
+);
+
+app.post(
+  '/api/subscriptions/:token/skip',
+  asyncHandler(async (req, res) => {
+    const sub = await store.resolveSubscriptionByToken(req.params.token);
+    if (!sub) throw new HttpError(404, 'Subscription not found.', 'NOT_FOUND');
+    const body = validate(skipDaySchema, req.body);
+    const result = await store.skipSubscriptionDay(sub, body.date);
+    res.json(result);
+  })
+);
+
+app.post(
+  '/api/subscriptions/:token/pause',
+  asyncHandler(async (req, res) => {
+    const sub = await store.resolveSubscriptionByToken(req.params.token);
+    if (!sub) throw new HttpError(404, 'Subscription not found.', 'NOT_FOUND');
+    const subscription = await store.toggleSubscriptionPause(sub);
+    res.json({ subscription });
+  })
+);
+
+app.post(
+  '/api/subscriptions/:token/dispatch',
+  bookingLimiter,
+  asyncHandler(async (req, res) => {
+    const sub = await store.resolveSubscriptionByToken(req.params.token);
+    if (!sub) throw new HttpError(404, 'Subscription not found.', 'NOT_FOUND');
+    const targetDate = String(req.body?.date || new Date(Date.now() + 86_400_000).toISOString().slice(0, 10));
+    if ((sub.skippedDates || []).includes(targetDate)) {
+      throw new HttpError(409, `${targetDate} is marked as skipped on this subscription.`, 'DATE_SKIPPED');
+    }
+    const updatedSub = await store.consumeSubscriptionCredit(sub);
+    const route = await resolveRoute(sub.pickupLat, sub.pickupLng, sub.dropLat, sub.dropLng);
+    const pricing = calculateFare({
+      distanceKm: route.distanceKm,
+      count: sub.count,
+      slot: sub.slot,
+      isBatched: true,
+      returnTiffin: sub.returnTiffin,
+    });
+    const result = await store.createBooking(
+      {
+        pickupAddress: sub.pickupAddress,
+        pickupDetails: sub.pickupDetails,
+        pickupName: sub.pickupName,
+        pickupPhone: sub.pickupPhone,
+        pickupLat: sub.pickupLat,
+        pickupLng: sub.pickupLng,
+        dropAddress: sub.dropAddress,
+        destinationName: sub.destinationName,
+        recipientName: sub.recipientName,
+        recipientPhone: sub.recipientPhone,
+        dropLat: sub.dropLat,
+        dropLng: sub.dropLng,
+        date: targetDate,
+        slot: sub.slot,
+        count: sub.count,
+        returnTiffin: sub.returnTiffin,
+        returnSlot: sub.returnSlot || RETURN_SLOTS[0],
+        subscriptionCode: sub.subCode,
+        instructions: `Subscription ${sub.subCode} (${sub.planName})`,
+      },
+      route,
+      pricing,
+      clientIp(req)
+    );
+    res.status(201).json({
+      subscription: updatedSub,
+      booking: result.booking,
+      tokens: result.tokens,
+      demoOtps: result.demoOtps,
+      batch: result.batch,
+    });
+  })
+);
+
+// 15. Live System Design & Ops telemetry (PII-free)
 app.get(
   '/api/ops/overview',
   asyncHandler(async (req, res) => {
@@ -505,7 +706,14 @@ app.use((err, req, res, _next) => {
   });
 });
 
-const port = Number(process.env.PORT) || 4000;
-app.listen(port, () => {
-  console.log(`Swiggy Tiffin API listening on ${port} (mode: ${store.mode})`);
-});
+export { app, store, outboxTimer };
+
+const isMainModule =
+  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isMainModule) {
+  const port = Number(process.env.PORT) || 4000;
+  app.listen(port, () => {
+    console.log(`Swiggy Tiffin API listening on ${port} (mode: ${store.mode})`);
+  });
+}

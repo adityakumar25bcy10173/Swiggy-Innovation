@@ -145,8 +145,15 @@ function mapPgRow(r) {
     baseFee: Number(r.base_fee_rupees || 35),
     distanceFee: Number(r.distance_fee_rupees || 0),
     extraTiffinFee: Number(r.extra_tiffin_fee_rupees || 0),
+    returnFee: Number(r.return_fee_rupees || 0),
     surgeFee: Number(r.surge_fee_rupees || 0),
     batchDiscount: Number(r.batch_discount_rupees || 0),
+    returnTiffin: Boolean(r.return_tiffin),
+    returnSlot: r.return_slot || '',
+    subscriptionCode: r.subscription_code || null,
+    paymentStatus: r.payment_status || 'pay_on_delivery',
+    razorpayOrderId: r.razorpay_order_id || null,
+    razorpayPaymentId: r.razorpay_payment_id || null,
     price: Number(r.price_rupees),
     statusIndex: Number(r.status_index),
     version: Number(r.version || 1),
@@ -164,6 +171,7 @@ export class TiffinStore {
     // In-memory demo store (mirrors PostgreSQL tables cleanly)
     this.mem = {
       bookings: new Map(), // id -> booking
+      subscriptions: new Map(), // id -> subscription
       partners: new Map(), // id -> partner
       batches: new Map(), // batchCode -> batch
       slots: new Map(), // key -> { booked, max }
@@ -242,6 +250,11 @@ export class TiffinStore {
       date: record.date,
       slot: record.slot,
       count: record.count,
+      returnTiffin: Boolean(record.returnTiffin),
+      returnSlot: record.returnSlot || '',
+      subscriptionCode: record.subscriptionCode || null,
+      paymentStatus: record.paymentStatus || 'pay_on_delivery',
+      razorpayOrderId: record.razorpayOrderId || null,
       instructions: record.instructions,
       distanceKm: record.distanceKm,
       durationMin: record.durationMin,
@@ -251,6 +264,7 @@ export class TiffinStore {
         baseFee: record.baseFee,
         distanceFee: record.distanceFee,
         extraTiffinFee: record.extraTiffinFee,
+        returnFee: record.returnFee || 0,
         surgeFee: record.surgeFee,
         batchDiscount: record.batchDiscount,
         total: record.price,
@@ -503,12 +517,13 @@ export class TiffinStore {
             sender_token_hash, recipient_token_hash, partner_token_hash,
             pickup_otp_hash, pickup_otp_salt, pickup_otp_expires_at,
             drop_otp_hash, drop_otp_salt, drop_otp_expires_at,
-            base_fee_rupees, distance_fee_rupees, extra_tiffin_fee_rupees, surge_fee_rupees, batch_discount_rupees,
+            base_fee_rupees, distance_fee_rupees, extra_tiffin_fee_rupees, return_fee_rupees, surge_fee_rupees, batch_discount_rupees,
+            return_tiffin, return_slot, subscription_code, payment_status, razorpay_order_id, razorpay_payment_id,
             price_rupees, status_index
           ) VALUES (
             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
             $18,$19,$20,$21::jsonb,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,
-            $34,$35,$36,$37,$38,$39,0
+            $34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44,$45,$46,0
           ) RETURNING *`,
           [
             orderCode, clean.pickupAddress, clean.pickupDetails, clean.pickupName, clean.pickupPhone,
@@ -519,7 +534,12 @@ export class TiffinStore {
             senderTokenHash, recipientTokenHash, partnerTokenHash,
             pickupOtpHashed.hash, pickupOtpHashed.salt, otpExpiresAt,
             dropOtpHashed.hash, dropOtpHashed.salt, otpExpiresAt,
-            pricing.baseFee, pricing.distanceFee, pricing.extraTiffinFee, pricing.surgeFee, pricing.batchDiscount,
+            pricing.baseFee, pricing.distanceFee, pricing.extraTiffinFee, pricing.returnFee || 0, pricing.surgeFee, pricing.batchDiscount,
+            Boolean(input.returnTiffin), input.returnTiffin ? (input.returnSlot || '') : '',
+            input.subscriptionCode || null,
+            input.razorpayPaymentId ? 'paid_razorpay_test' : 'pay_on_delivery',
+            input.razorpayOrderId || null,
+            input.razorpayPaymentId || null,
             pricing.total,
           ]
         );
@@ -616,6 +636,12 @@ export class TiffinStore {
       date: input.date,
       slot: input.slot,
       count: input.count,
+      returnTiffin: Boolean(input.returnTiffin),
+      returnSlot: input.returnTiffin ? (input.returnSlot || '') : '',
+      subscriptionCode: input.subscriptionCode || null,
+      paymentStatus: input.razorpayPaymentId ? 'paid_razorpay_test' : 'pay_on_delivery',
+      razorpayOrderId: input.razorpayOrderId || null,
+      razorpayPaymentId: input.razorpayPaymentId || null,
       distanceKm: routeInfo.distanceKm,
       durationMin: routeInfo.durationMin,
       routeSource: routeInfo.source,
@@ -656,6 +682,7 @@ export class TiffinStore {
       baseFee: pricing.baseFee,
       distanceFee: pricing.distanceFee,
       extraTiffinFee: pricing.extraTiffinFee,
+      returnFee: pricing.returnFee || 0,
       surgeFee: pricing.surgeFee,
       batchDiscount: pricing.batchDiscount,
       price: pricing.total,
@@ -1438,5 +1465,231 @@ export class TiffinStore {
         createdAt: e.createdAt,
       })),
     };
+  }
+
+  // ------------------------------------------------------------------
+  // Subscription Engine (Weekly / Monthly + Skip-a-Day + Return Dabba)
+  // ------------------------------------------------------------------
+
+  _serializeSub(s) {
+    return {
+      subCode: s.subCode,
+      planName: s.planName,
+      pickupAddress: s.pickupAddress,
+      pickupDetails: s.pickupDetails || '',
+      pickupName: s.pickupName,
+      pickupPhoneMasked: maskPhone(s.pickupPhone),
+      pickupLat: s.pickupLat,
+      pickupLng: s.pickupLng,
+      destinationName: s.destinationName,
+      dropAddress: s.dropAddress,
+      recipientName: s.recipientName,
+      recipientPhoneMasked: maskPhone(s.recipientPhone),
+      dropLat: s.dropLat,
+      dropLng: s.dropLng,
+      slot: s.slot,
+      count: s.count,
+      returnTiffin: Boolean(s.returnTiffin),
+      returnSlot: s.returnSlot || '',
+      startDate: s.startDate,
+      totalDays: s.totalDays,
+      remainingCredits: s.remainingCredits,
+      skippedDates: Array.isArray(s.skippedDates) ? s.skippedDates : [],
+      walletBalanceRupees: s.walletBalanceRupees || 0,
+      status: s.status,
+      price: s.price,
+      paymentStatus: s.paymentStatus,
+      razorpayOrderId: s.razorpayOrderId || null,
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt,
+    };
+  }
+
+  _mapPgSub(r) {
+    return {
+      id: r.id,
+      subCode: r.sub_code,
+      planName: r.plan_name,
+      pickupAddress: r.pickup_address,
+      pickupDetails: r.pickup_details || '',
+      pickupName: r.pickup_name,
+      pickupPhone: r.pickup_phone,
+      pickupLat: Number(r.pickup_lat),
+      pickupLng: Number(r.pickup_lng),
+      dropAddress: r.drop_address,
+      destinationName: r.destination_name,
+      recipientName: r.recipient_name,
+      recipientPhone: r.recipient_phone,
+      dropLat: Number(r.drop_lat),
+      dropLng: Number(r.drop_lng),
+      slot: r.delivery_slot,
+      count: Number(r.tiffin_count),
+      returnTiffin: Boolean(r.return_tiffin),
+      returnSlot: r.return_slot || '',
+      startDate: r.start_date instanceof Date ? r.start_date.toISOString().slice(0, 10) : String(r.start_date).slice(0, 10),
+      totalDays: Number(r.total_days),
+      remainingCredits: Number(r.remaining_credits),
+      skippedDates: Array.isArray(r.skipped_dates) ? r.skipped_dates : [],
+      walletBalanceRupees: Number(r.wallet_balance_rupees || 0),
+      status: r.status,
+      price: Number(r.price_rupees),
+      paymentStatus: r.payment_status || 'paid',
+      razorpayOrderId: r.razorpay_order_id || null,
+      razorpayPaymentId: r.razorpay_payment_id || null,
+      tokenHash: r.token_hash,
+      createdAt: r.created_at ? new Date(r.created_at).toISOString() : nowIso(),
+      updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : nowIso(),
+    };
+  }
+
+  async createSubscription(input, planMeta, actorIp) {
+    const subCode = `SUB-${generateOrderCode().slice(4)}`;
+    const token = generateCapabilityToken();
+    const tokenHash = hashToken(token);
+    const totalDays = planMeta.days;
+    const totalPrice = planMeta.price + (input.returnTiffin ? totalDays * 12 : 0);
+
+    const clean = {
+      pickupAddress: sanitizeText(input.pickupAddress, 220),
+      pickupDetails: sanitizeText(input.pickupDetails || '', 160),
+      pickupName: sanitizeText(input.pickupName, 80),
+      pickupPhone: input.pickupPhone,
+      dropAddress: sanitizeText(input.dropAddress, 220),
+      destinationName: sanitizeText(input.destinationName, 120),
+      recipientName: sanitizeText(input.recipientName, 80),
+      recipientPhone: input.recipientPhone,
+    };
+
+    if (this.pool) {
+      const ins = await this.pool.query(
+        `INSERT INTO subscriptions (
+          sub_code, plan_name, pickup_address, pickup_details, pickup_name, pickup_phone,
+          pickup_lat, pickup_lng, drop_address, destination_name, recipient_name, recipient_phone,
+          drop_lat, drop_lng, delivery_slot, tiffin_count, return_tiffin, return_slot,
+          start_date, total_days, remaining_credits, skipped_dates, wallet_balance_rupees,
+          status, price_rupees, payment_status, razorpay_order_id, razorpay_payment_id, token_hash
+        ) VALUES (
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,'[]'::jsonb,0,
+          'active',$22,$23,$24,$25,$26
+        ) RETURNING *`,
+        [
+          subCode, planMeta.name, clean.pickupAddress, clean.pickupDetails, clean.pickupName, clean.pickupPhone,
+          input.pickupLat, input.pickupLng, clean.dropAddress, clean.destinationName, clean.recipientName, clean.recipientPhone,
+          input.dropLat, input.dropLng, input.slot, input.count, Boolean(input.returnTiffin), input.returnTiffin ? input.returnSlot : '',
+          input.startDate, totalDays, totalDays, totalPrice,
+          input.razorpayPaymentId ? 'paid_razorpay_test' : 'active_demo',
+          input.razorpayOrderId || null, input.razorpayPaymentId || null, tokenHash,
+        ]
+      );
+      await this.logSecurityAudit(subCode, 'SUBSCRIPTION_CREATED', 'info', 'sender', actorIp, { plan: planMeta.name });
+      return { subscription: this._serializeSub(this._mapPgSub(ins.rows[0])), token };
+    }
+
+    const record = {
+      id: randomUUID(),
+      subCode,
+      planName: planMeta.name,
+      ...clean,
+      pickupLat: input.pickupLat,
+      pickupLng: input.pickupLng,
+      dropLat: input.dropLat,
+      dropLng: input.dropLng,
+      slot: input.slot,
+      count: input.count,
+      returnTiffin: Boolean(input.returnTiffin),
+      returnSlot: input.returnTiffin ? input.returnSlot : '',
+      startDate: input.startDate,
+      totalDays,
+      remainingCredits: totalDays,
+      skippedDates: [],
+      walletBalanceRupees: 0,
+      status: 'active',
+      price: totalPrice,
+      paymentStatus: input.razorpayPaymentId ? 'paid_razorpay_test' : 'active_demo',
+      razorpayOrderId: input.razorpayOrderId || null,
+      razorpayPaymentId: input.razorpayPaymentId || null,
+      tokenHash,
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+    };
+    this.mem.subscriptions.set(record.id, record);
+    this._appendMemAudit(subCode, 'SUBSCRIPTION_CREATED', 'info', 'sender', actorIp, { plan: planMeta.name });
+    return { subscription: this._serializeSub(record), token };
+  }
+
+  async resolveSubscriptionByToken(rawToken) {
+    if (!rawToken || rawToken.length < 16) return null;
+    const tokenHash = hashToken(rawToken);
+    if (this.pool) {
+      const q = await this.pool.query('SELECT * FROM subscriptions WHERE token_hash = $1 LIMIT 1', [tokenHash]);
+      return q.rowCount ? this._mapPgSub(q.rows[0]) : null;
+    }
+    for (const s of this.mem.subscriptions.values()) {
+      if (s.tokenHash === tokenHash) return s;
+    }
+    return null;
+  }
+
+  async skipSubscriptionDay(sub, date) {
+    const skipped = new Set(sub.skippedDates || []);
+    let added = false;
+    if (skipped.has(date)) {
+      skipped.delete(date);
+    } else {
+      skipped.add(date);
+      added = true;
+    }
+    const nextSkipped = [...skipped].sort();
+    const walletDelta = added ? 0 : 0; // Skipping preserves meal credit & extends end date
+
+    if (this.pool) {
+      const q = await this.pool.query(
+        `UPDATE subscriptions
+         SET skipped_dates = $1::jsonb, wallet_balance_rupees = wallet_balance_rupees + $2, updated_at = now()
+         WHERE id = $3 RETURNING *`,
+        [JSON.stringify(nextSkipped), walletDelta, sub.id]
+      );
+      return { subscription: this._serializeSub(this._mapPgSub(q.rows[0])), skipped: added };
+    }
+    sub.skippedDates = nextSkipped;
+    sub.walletBalanceRupees = (sub.walletBalanceRupees || 0) + walletDelta;
+    sub.updatedAt = nowIso();
+    return { subscription: this._serializeSub(sub), skipped: added };
+  }
+
+  async toggleSubscriptionPause(sub) {
+    const nextStatus = sub.status === 'paused' ? 'active' : 'paused';
+    if (this.pool) {
+      const q = await this.pool.query(
+        'UPDATE subscriptions SET status = $1, updated_at = now() WHERE id = $2 RETURNING *',
+        [nextStatus, sub.id]
+      );
+      return this._serializeSub(this._mapPgSub(q.rows[0]));
+    }
+    sub.status = nextStatus;
+    sub.updatedAt = nowIso();
+    return this._serializeSub(sub);
+  }
+
+  async consumeSubscriptionCredit(sub) {
+    if (sub.status !== 'active') {
+      throw new HttpError(409, 'Subscription is currently paused. Resume it to dispatch a tiffin.', 'SUB_PAUSED');
+    }
+    if (sub.remainingCredits <= 0) {
+      throw new HttpError(409, 'No meal credits remaining on this subscription.', 'NO_CREDITS');
+    }
+    if (this.pool) {
+      const q = await this.pool.query(
+        `UPDATE subscriptions
+         SET remaining_credits = remaining_credits - 1, updated_at = now()
+         WHERE id = $1 AND remaining_credits > 0 RETURNING *`,
+        [sub.id]
+      );
+      if (!q.rowCount) throw new HttpError(409, 'No meal credits remaining.', 'NO_CREDITS');
+      return this._serializeSub(this._mapPgSub(q.rows[0]));
+    }
+    sub.remainingCredits -= 1;
+    sub.updatedAt = nowIso();
+    return this._serializeSub(sub);
   }
 }
