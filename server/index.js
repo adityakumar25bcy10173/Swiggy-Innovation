@@ -56,7 +56,7 @@ app.use(
   })
 );
 
-// Strict CORS allowlist
+// Strict CORS allowlist (auto-includes Railway public domain when deployed)
 const allowedOrigins = (
   process.env.ALLOWED_ORIGINS ||
   'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4000'
@@ -64,6 +64,10 @@ const allowedOrigins = (
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);
+
+if (process.env.RAILWAY_PUBLIC_DOMAIN) {
+  allowedOrigins.push(`https://${process.env.RAILWAY_PUBLIC_DOMAIN}`);
+}
 
 app.use(
   cors({
