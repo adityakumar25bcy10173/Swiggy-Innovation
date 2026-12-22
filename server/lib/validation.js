@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SLOTS } from './constants.js';
+import { RETURN_SLOTS, SLOTS, SUBSCRIPTION_PLANS } from './constants.js';
 
 const indianPhoneSchema = z
   .string()
@@ -38,6 +38,7 @@ export const routeRequestSchema = z.object({
   dropLng: coordLng,
   count: z.coerce.number().int().min(1).max(5).default(1),
   slot: z.enum(SLOTS).default(SLOTS[2]),
+  returnTiffin: z.boolean().optional().default(false),
 });
 
 export const slotQuerySchema = z.object({
@@ -63,7 +64,12 @@ export const createBookingSchema = z
     date: dateSchema,
     slot: z.enum(SLOTS),
     count: z.coerce.number().int().min(1).max(5).default(1),
+    returnTiffin: z.boolean().optional().default(false),
+    returnSlot: z.enum(RETURN_SLOTS).optional().default(RETURN_SLOTS[0]),
     instructions: z.string().trim().max(240).optional().default(''),
+    razorpayOrderId: z.string().trim().max(80).optional(),
+    razorpayPaymentId: z.string().trim().max(80).optional(),
+    razorpaySignature: z.string().trim().max(160).optional(),
   })
   .refine(
     (data) =>
@@ -106,4 +112,49 @@ export const sealConfirmSchema = z.object({
 
 export const sosSchema = z.object({
   message: z.string().trim().max(200).optional().default('Emergency assistance requested.'),
+});
+
+export const razorpayOrderSchema = z.object({
+  pickupLat: coordLat,
+  pickupLng: coordLng,
+  dropLat: coordLat,
+  dropLng: coordLng,
+  count: z.coerce.number().int().min(1).max(5).default(1),
+  slot: z.enum(SLOTS).default(SLOTS[2]),
+  returnTiffin: z.boolean().optional().default(false),
+  planName: z.enum(Object.keys(SUBSCRIPTION_PLANS)).optional(),
+});
+
+export const razorpayVerifySchema = z.object({
+  orderId: z.string().trim().min(6).max(80),
+  paymentId: z.string().trim().min(6).max(80),
+  signature: z.string().trim().min(16).max(160),
+});
+
+export const createSubscriptionSchema = z.object({
+  planName: z.enum(Object.keys(SUBSCRIPTION_PLANS)),
+  pickupAddress: z.string().trim().min(4).max(220),
+  pickupDetails: z.string().trim().max(160).optional().default(''),
+  pickupName: z.string().trim().min(2).max(80),
+  pickupPhone: indianPhoneSchema,
+  pickupLat: coordLat.default(12.9719),
+  pickupLng: coordLng.default(77.6412),
+  dropAddress: z.string().trim().min(4).max(220),
+  destinationName: z.string().trim().min(2).max(120),
+  recipientName: z.string().trim().min(2).max(80),
+  recipientPhone: indianPhoneSchema,
+  dropLat: coordLat.default(12.9345),
+  dropLng: coordLng.default(77.6061),
+  startDate: dateSchema,
+  slot: z.enum(SLOTS),
+  count: z.coerce.number().int().min(1).max(5).default(1),
+  returnTiffin: z.boolean().optional().default(false),
+  returnSlot: z.enum(RETURN_SLOTS).optional().default(RETURN_SLOTS[0]),
+  razorpayOrderId: z.string().trim().max(80).optional(),
+  razorpayPaymentId: z.string().trim().max(80).optional(),
+  razorpaySignature: z.string().trim().max(160).optional(),
+});
+
+export const skipDaySchema = z.object({
+  date: dateSchema,
 });

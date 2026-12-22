@@ -97,8 +97,50 @@ ALTER TABLE bookings ADD COLUMN IF NOT EXISTS distance_fee_rupees INTEGER NOT NU
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS extra_tiffin_fee_rupees INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS surge_fee_rupees INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS batch_discount_rupees INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS return_tiffin BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS return_slot TEXT DEFAULT '';
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS return_fee_rupees INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS subscription_code TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'pay_on_delivery';
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS razorpay_payment_id TEXT;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  sub_code TEXT UNIQUE NOT NULL,
+  plan_name TEXT NOT NULL,
+  pickup_address TEXT NOT NULL,
+  pickup_details TEXT DEFAULT '',
+  pickup_name TEXT NOT NULL,
+  pickup_phone TEXT NOT NULL,
+  pickup_lat DOUBLE PRECISION NOT NULL,
+  pickup_lng DOUBLE PRECISION NOT NULL,
+  drop_address TEXT NOT NULL,
+  destination_name TEXT NOT NULL,
+  recipient_name TEXT NOT NULL,
+  recipient_phone TEXT NOT NULL,
+  drop_lat DOUBLE PRECISION NOT NULL,
+  drop_lng DOUBLE PRECISION NOT NULL,
+  delivery_slot TEXT NOT NULL,
+  tiffin_count INTEGER NOT NULL DEFAULT 1,
+  return_tiffin BOOLEAN NOT NULL DEFAULT false,
+  return_slot TEXT DEFAULT '',
+  start_date DATE NOT NULL,
+  total_days INTEGER NOT NULL,
+  remaining_credits INTEGER NOT NULL,
+  skipped_dates JSONB NOT NULL DEFAULT '[]'::jsonb,
+  wallet_balance_rupees INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'active',
+  price_rupees INTEGER NOT NULL,
+  payment_status TEXT NOT NULL DEFAULT 'paid',
+  razorpay_order_id TEXT,
+  razorpay_payment_id TEXT,
+  token_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 CREATE TABLE IF NOT EXISTS delivery_events (
   id BIGSERIAL PRIMARY KEY,

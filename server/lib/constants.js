@@ -49,6 +49,27 @@ export const SLOTS = [
   '1:00 PM – 1:30 PM',
 ];
 
+export const RETURN_SLOTS = [
+  '3:30 PM – 4:15 PM',
+  '4:15 PM – 5:00 PM',
+  '5:00 PM – 5:45 PM',
+];
+
+export const SUBSCRIPTION_PLANS = {
+  'Weekly Tiffin': {
+    name: 'Weekly Tiffin',
+    days: 6,
+    price: 599,
+    discountNote: 'Save up to 12%',
+  },
+  'Monthly Tiffin': {
+    name: 'Monthly Tiffin',
+    days: 24,
+    price: 2199,
+    discountNote: 'Save up to 20%',
+  },
+};
+
 export const CITIES = [
   {
     id: 'bengaluru',
