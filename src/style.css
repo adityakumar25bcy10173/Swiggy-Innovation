@@ -2889,3 +2889,287 @@ html[data-theme='dark'] .leaflet-control-attribution a {
     grid-template-columns: 1fr;
   }
 }
+
+/* Return Dabba + Razorpay Test Checkout + Subscription Engine */
+.return-dabba-box {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+  background: var(--soft);
+  display: grid;
+  gap: 10px;
+}
+
+.return-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.return-toggle input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  accent-color: var(--orange);
+  flex: none;
+}
+
+.return-toggle b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.return-toggle small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.fare-cta-stack {
+  display: grid;
+  gap: 8px;
+}
+
+.submit-pod {
+  width: 100%;
+  justify-content: center;
+  min-height: 40px;
+}
+
+/* Razorpay Test Checkout Modal */
+.rzp-modal {
+  width: min(100%, 440px);
+}
+
+.rzp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rzp-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rzp-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: #2b83ea;
+  color: #fff;
+  font: 800 18px Manrope, sans-serif;
+  display: grid;
+  place-items: center;
+}
+
+.rzp-brand b,
+.rzp-brand small {
+  display: block;
+}
+
+.rzp-brand b {
+  font-size: 14px;
+}
+
+.rzp-brand small {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.rzp-amount {
+  text-align: right;
+  padding-right: 30px;
+}
+
+.rzp-amount small {
+  display: block;
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.rzp-amount b {
+  font: 800 22px Manrope, sans-serif;
+  color: var(--ink);
+}
+
+.rzp-summary {
+  margin: 14px 0;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+
+.rzp-summary b {
+  display: block;
+  font-size: 13px;
+}
+
+.rzp-summary small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin: 3px 0 6px;
+}
+
+.rzp-summary code {
+  font-size: 10px;
+  color: var(--orange);
+}
+
+.rzp-methods {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.rzp-methods button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.rzp-methods button span {
+  flex: 1;
+}
+
+.rzp-methods button.active {
+  border-color: var(--orange);
+  background: var(--soft);
+  color: var(--orange);
+}
+
+.rzp-note {
+  margin: 10px 0 0;
+  font-size: 10px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Subscription Drawer */
+.sub-empty-card {
+  padding: 22px;
+  border-radius: 12px;
+  border: 1px dashed var(--line);
+  background: var(--soft);
+  text-align: center;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+
+.sub-empty-card svg {
+  color: var(--orange);
+}
+
+.sub-empty-card h4 {
+  margin: 0;
+  font: 700 16px Manrope, sans-serif;
+}
+
+.sub-empty-card p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.sub-start-btns {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.sub-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.sub-meta-row b {
+  display: block;
+  font-size: 13px;
+}
+
+.sub-meta-row small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.return-tag {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  color: var(--green) !important;
+  font-weight: 600;
+}
+
+.sub-days-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sub-day-pill {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 9px;
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  text-align: left;
+}
+
+.sub-day-pill svg {
+  color: var(--green);
+  flex: none;
+}
+
+.sub-day-pill span {
+  flex: 1;
+  font-weight: 600;
+}
+
+.sub-day-pill small {
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.sub-day-pill.skipped {
+  background: var(--soft);
+  border-style: dashed;
+  opacity: 0.78;
+}
+
+.sub-day-pill.skipped svg,
+.sub-day-pill.skipped small {
+  color: var(--amber);
+}
+
+.sub-actions {
+  display: grid;
+  gap: 8px;
+}

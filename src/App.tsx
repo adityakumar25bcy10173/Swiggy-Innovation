@@ -3,9 +3,11 @@ import {
   Activity,
   ArrowDown,
   ArrowRight,
+  Calendar,
   Check,
   ChevronDown,
   Clock3,
+  CreditCard,
   Flame,
   Heart,
   HelpCircle,
@@ -15,6 +17,7 @@ import {
   MapPin,
   Menu,
   Moon,
+  RefreshCw,
   Search,
   ShieldCheck,
   Sun,
@@ -25,14 +28,19 @@ import {
 } from 'lucide-react';
 import {
   createBooking,
+  createRazorpayTestOrder,
+  createSubscription,
   fetchBookingByToken,
   fetchMeta,
   fetchRouteQuote,
   fetchSlotAvailability,
+  fetchSubscription,
 } from './api';
 import { LocationSearchInput } from './components/LocationSearchInput';
 import { OpsDrawer } from './components/OpsDrawer';
+import { RazorpayCheckoutModal } from './components/RazorpayCheckoutModal';
 import { RouteMap } from './components/RouteMap';
+import { SubscriptionDrawer } from './components/SubscriptionDrawer';
 import { TrackingModal } from './components/TrackingModal';
 import { DEFAULT_CITY, INDIA_STATES, type CityEntry, type StateEntry } from './data/indiaLocations';
 import type {
@@ -41,9 +49,11 @@ import type {
   DemoOtps,
   PlaceSuggestion,
   PricingBreakdown,
+  RazorpayOrderDTO,
   Role,
   RouteInfo,
   SlotInfo,
+  SubscriptionDTO,
 } from './types';
 
 const DEFAULT_SLOTS = [
@@ -52,6 +62,12 @@ const DEFAULT_SLOTS = [
   '12:00 PM – 12:30 PM',
   '12:30 PM – 1:00 PM',
   '1:00 PM – 1:30 PM',
+];
+
+const DEFAULT_RETURN_SLOTS = [
+  '3:30 PM – 4:15 PM',
+  '4:15 PM – 5:00 PM',
+  '5:00 PM – 5:45 PM',
 ];
 
 const DEFAULT_HUBS: PlaceSuggestion[] = [
@@ -101,7 +117,9 @@ export default function App() {
   const cityPickerRef = useRef<HTMLDivElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [opsOpen, setOpsOpen] = useState(false);
+  const [subDrawerOpen, setSubDrawerOpen] = useState(false);
   const [slots, setSlots] = useState<string[]>(DEFAULT_SLOTS);
+  const [returnSlots, setReturnSlots] = useState<string[]>(DEFAULT_RETURN_SLOTS);
   const [slotInfo, setSlotInfo] = useState<SlotInfo[]>([]);
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
@@ -125,6 +143,8 @@ export default function App() {
     date: getInitialDate(),
     slot: DEFAULT_SLOTS[2],
     count: 1,
+    returnTiffin: false,
+    returnSlot: DEFAULT_RETURN_SLOTS[0],
     instructions: '',
   });
 
@@ -159,6 +179,10 @@ export default function App() {
   const [booking, setBooking] = useState<BookingDTO | null>(null);
   const [demoOtps, setDemoOtps] = useState<DemoOtps | null>(null);
   const [view, setView] = useState<'book' | 'track'>('book');
+  const [subToken, setSubToken] = useState<string>(() => localStorage.getItem('tiffinSubToken') || '');
+  const [subscription, setSubscription] = useState<SubscriptionDTO | null>(null);
+  const [rzpOrder, setRzpOrder] = useState<RazorpayOrderDTO | null>(null);
+  const [rzpMode, setRzpMode] = useState<'booking' | 'Weekly Tiffin' | 'Monthly Tiffin' | null>(null);
   const idempotencyKeyRef = useRef<string>(newIdempotencyKey());
   const toastTimerRef = useRef<number | null>(null);
 
@@ -188,16 +212,29 @@ export default function App() {
     }
   }, [session]);
 
-  // Load metadata (slots)
+  // Load metadata (slots & return slots)
   useEffect(() => {
     fetchMeta()
       .then((meta) => {
         if (meta.slots?.length) setSlots(meta.slots);
+        if (meta.returnSlots?.length) setReturnSlots(meta.returnSlots);
       })
       .catch(() => {
         // Keep local defaults gracefully
       });
   }, []);
+
+  // Restore saved subscription if token exists
+  useEffect(() => {
+    if (!subToken) return;
+    localStorage.setItem('tiffinSubToken', subToken);
+    fetchSubscription(subToken)
+      .then((res) => setSubscription(res.subscription))
+      .catch(() => {
+        setSubToken('');
+        localStorage.removeItem('tiffinSubToken');
+      });
+  }, [subToken]);
 
   // Handle shared read-only tracking deep link: ?track=<recipientToken>
   useEffect(() => {
@@ -253,6 +290,7 @@ export default function App() {
       dropLng: form.dropLng,
       count: form.count,
       slot: form.slot,
+      returnTiffin: form.returnTiffin,
     })
       .then((res) => {
         if (!active) return;
@@ -268,7 +306,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [form.pickupLat, form.pickupLng, form.dropLat, form.dropLng, form.count, form.slot]);
+  }, [form.pickupLat, form.pickupLng, form.dropLat, form.dropLng, form.count, form.slot, form.returnTiffin]);
 
   // Live slot capacity for selected date + pickup geohash zone
   useEffect(() => {
@@ -352,10 +390,8 @@ export default function App() {
     idempotencyKeyRef.current = newIdempotencyKey();
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function validateBookingForm(): { pDigits: string; rDigits: string } | null {
     setError('');
-
     const requiredText: [string, string][] = [
       [form.pickupAddress, 'Home pickup address'],
       [form.pickupName, 'Sender name'],
@@ -369,27 +405,43 @@ export default function App() {
     const missing = requiredText.find(([val]) => !String(val).trim());
     if (missing) {
       setError(`Please fill in ${missing[1]}.`);
-      return;
+      return null;
     }
     if (form.pickupAddress.trim().toLowerCase() === form.dropAddress.trim().toLowerCase()) {
       setError('Pickup and destination addresses must be different.');
-      return;
+      return null;
     }
     const pDigits = form.pickupPhone.replace(/\D/g, '');
     const rDigits = form.recipientPhone.replace(/\D/g, '');
     if (!/^[6-9]\d{9}$/.test(pDigits) || !/^[6-9]\d{9}$/.test(rDigits)) {
       setError('Enter valid 10-digit Indian mobile numbers starting with 6–9.');
-      return;
+      return null;
     }
+    return { pDigits, rDigits };
+  }
 
+  async function finalizeBooking(payment?: {
+    orderId: string;
+    paymentId: string;
+    signature: string;
+  }) {
+    const validated = validateBookingForm();
+    if (!validated) return;
     setSubmitting(true);
     try {
       const res = await createBooking(
         {
           ...form,
-          pickupPhone: pDigits,
-          recipientPhone: rDigits,
+          pickupPhone: validated.pDigits,
+          recipientPhone: validated.rDigits,
           count: Number(form.count),
+          ...(payment
+            ? {
+                razorpayOrderId: payment.orderId,
+                razorpayPaymentId: payment.paymentId,
+                razorpaySignature: payment.signature,
+              }
+            : {}),
         },
         idempotencyKeyRef.current
       );
@@ -413,6 +465,116 @@ export default function App() {
       setError(err instanceof Error ? err.message : 'Could not create booking. Please retry.');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await finalizeBooking();
+  }
+
+  async function handleStartRazorpayBooking() {
+    const validated = validateBookingForm();
+    if (!validated) return;
+    setSubmitting(true);
+    try {
+      const order = await createRazorpayTestOrder({
+        pickupLat: form.pickupLat,
+        pickupLng: form.pickupLng,
+        dropLat: form.dropLat,
+        dropLng: form.dropLng,
+        count: Number(form.count),
+        slot: form.slot,
+        returnTiffin: form.returnTiffin,
+      });
+      setRzpMode('booking');
+      setRzpOrder(order);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start Razorpay test checkout.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleStartSubscriptionPlan(planName: 'Weekly Tiffin' | 'Monthly Tiffin') {
+    setPlan(planName);
+    const validated = validateBookingForm();
+    if (!validated) {
+      document.getElementById('book')?.scrollIntoView({ behavior: 'smooth' });
+      notify('Fill in Sender & Recipient details above first, then click Subscribe.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const order = await createRazorpayTestOrder({
+        pickupLat: form.pickupLat,
+        pickupLng: form.pickupLng,
+        dropLat: form.dropLat,
+        dropLng: form.dropLng,
+        count: Number(form.count),
+        slot: form.slot,
+        returnTiffin: form.returnTiffin,
+        planName,
+      });
+      setRzpMode(planName);
+      setRzpOrder(order);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create subscription order.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleRazorpaySuccess(payment: {
+    orderId: string;
+    paymentId: string;
+    signature: string;
+  }) {
+    const mode = rzpMode;
+    setRzpOrder(null);
+    setRzpMode(null);
+
+    if (mode === 'booking') {
+      await finalizeBooking(payment);
+      return;
+    }
+    if (mode === 'Weekly Tiffin' || mode === 'Monthly Tiffin') {
+      const validated = validateBookingForm();
+      if (!validated) return;
+      setSubmitting(true);
+      try {
+        const res = await createSubscription({
+          planName: mode,
+          pickupAddress: form.pickupAddress,
+          pickupDetails: form.pickupDetails,
+          pickupName: form.pickupName,
+          pickupPhone: validated.pDigits,
+          pickupLat: form.pickupLat,
+          pickupLng: form.pickupLng,
+          dropAddress: form.dropAddress,
+          destinationName: form.destinationName,
+          recipientName: form.recipientName,
+          recipientPhone: validated.rDigits,
+          dropLat: form.dropLat,
+          dropLng: form.dropLng,
+          startDate: form.date,
+          slot: form.slot,
+          count: Number(form.count),
+          returnTiffin: form.returnTiffin,
+          returnSlot: form.returnSlot,
+          razorpayOrderId: payment.orderId,
+          razorpayPaymentId: payment.paymentId,
+          razorpaySignature: payment.signature,
+        });
+        setSubToken(res.token);
+        setSubscription(res.subscription);
+        setSubDrawerOpen(true);
+        notify(`${mode} activated (${res.subscription.subCode})!`);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Subscription activation failed.');
+      } finally {
+        setSubmitting(false);
+      }
     }
   }
 
@@ -513,6 +675,14 @@ export default function App() {
               {booking.orderCode}
             </button>
           )}
+          <button
+            className="ops-chip"
+            aria-label="Open tiffin subscriptions"
+            onClick={() => setSubDrawerOpen(true)}
+          >
+            <Calendar size={14} />
+            <span>{subscription ? `${subscription.remainingCredits} meals` : 'Plan'}</span>
+          </button>
           <button
             className="ops-chip"
             aria-label="Open live ops console"
@@ -1019,6 +1189,36 @@ export default function App() {
                   />
                 </label>
               </div>
+              <div className="return-dabba-box">
+                <label className="return-toggle">
+                  <input
+                    type="checkbox"
+                    checked={form.returnTiffin}
+                    onChange={(e) => updateField('returnTiffin', e.target.checked)}
+                  />
+                  <div>
+                    <b>
+                      <RefreshCw size={13} /> Empty Dabba Return Trip (+₹18)
+                    </b>
+                    <small>Pick up the empty steel tiffin from campus & return home</small>
+                  </div>
+                </label>
+                {form.returnTiffin && (
+                  <label className="field return-slot-field">
+                    <span>Return pickup window</span>
+                    <select
+                      value={form.returnSlot}
+                      onChange={(e) => updateField('returnSlot', e.target.value)}
+                    >
+                      {returnSlots.map((rs) => (
+                        <option key={rs} value={rs}>
+                          {rs}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
             </div>
 
             {/* Fare Summary Card */}
@@ -1049,6 +1249,12 @@ export default function App() {
                   <span>₹{pricing.extraTiffinFee}</span>
                 </div>
               )}
+              {(pricing.returnFee ?? 0) > 0 && (
+                <div className="fareline">
+                  <span>Empty dabba return ({form.returnSlot})</span>
+                  <span>₹{pricing.returnFee}</span>
+                </div>
+              )}
               {pricing.batchDiscount > 0 && (
                 <div className="fareline discount">
                   <span>Batch corridor discount</span>
@@ -1063,10 +1269,21 @@ export default function App() {
                 Protected by Idempotency-Key + server-side pricing. Prototype demo only.
               </p>
               {error && <div className="error">{error}</div>}
-              <button className="primary submit" type="submit" disabled={submitting}>
-                {submitting ? 'Securing booking…' : 'Confirm tiffin booking'}
-                <ArrowRight size={18} />
-              </button>
+              <div className="fare-cta-stack">
+                <button
+                  className="primary submit"
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleStartRazorpayBooking}
+                >
+                  <CreditCard size={16} />
+                  {submitting ? 'Preparing checkout…' : `Pay ₹${pricing.total} (Razorpay Test)`}
+                </button>
+                <button className="secondary-btn submit-pod" type="submit" disabled={submitting}>
+                  {submitting ? 'Securing booking…' : 'Confirm (Pay on Delivery)'}
+                  <ArrowRight size={16} />
+                </button>
+              </div>
               <div className="safe">
                 <ShieldCheck size={15} /> Masked phones · Dual scrypt OTP · Capability tokens
               </div>
@@ -1183,15 +1400,24 @@ export default function App() {
               <button
                 onClick={() => {
                   setPlan(title);
-                  notify(`${title} selected — sample plan only`);
+                  if (title === 'Weekly Tiffin' || title === 'Monthly Tiffin') {
+                    handleStartSubscriptionPlan(title);
+                  } else {
+                    document.getElementById('book')?.scrollIntoView({ behavior: 'smooth' });
+                    notify('Single Delivery selected — complete booking above.');
+                  }
                 }}
               >
-                {plan === title ? (
-                  <>
-                    <Check size={16} /> Selected
-                  </>
+                {title === 'Single Delivery' ? (
+                  plan === title ? (
+                    <>
+                      <Check size={16} /> Selected
+                    </>
+                  ) : (
+                    'Book single delivery'
+                  )
                 ) : (
-                  'Choose plan'
+                  `Subscribe ${title.split(' ')[0]}`
                 )}
               </button>
             </article>
@@ -1282,6 +1508,51 @@ export default function App() {
       )}
 
       <OpsDrawer open={opsOpen} onClose={() => setOpsOpen(false)} />
+
+      <SubscriptionDrawer
+        open={subDrawerOpen}
+        subscription={subscription}
+        token={subToken}
+        onClose={() => setSubDrawerOpen(false)}
+        onUpdate={(s) => setSubscription(s)}
+        onDispatched={(res) => {
+          setSubDrawerOpen(false);
+          setSession({
+            orderCode: res.booking.orderCode,
+            tokens: res.tokens,
+            activeRole: 'sender',
+          });
+          setBooking(res.booking);
+          setDemoOtps(res.demoOtps);
+          setView('track');
+        }}
+        onNotify={notify}
+        onStartNewPlan={(planName) => {
+          setSubDrawerOpen(false);
+          handleStartSubscriptionPlan(planName);
+        }}
+      />
+
+      {rzpOrder && (
+        <RazorpayCheckoutModal
+          order={rzpOrder}
+          title={
+            rzpMode === 'booking'
+              ? `Tiffin Delivery · ${form.destinationName}`
+              : `${rzpMode} Subscription`
+          }
+          subtitle={
+            rzpMode === 'booking'
+              ? `${routeInfo.distanceKm.toFixed(1)} km · ${form.slot}${form.returnTiffin ? ' + Return Dabba' : ''}`
+              : `${form.pickupName || 'Family'} → ${form.destinationName} (${form.slot})`
+          }
+          onSuccess={handleRazorpaySuccess}
+          onCancel={() => {
+            setRzpOrder(null);
+            setRzpMode(null);
+          }}
+        />
+      )}
 
       {toast && (
         <div className="toast">

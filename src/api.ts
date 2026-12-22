@@ -6,8 +6,10 @@ import type {
   OpsOverview,
   PlaceSuggestion,
   PricingBreakdown,
+  RazorpayOrderDTO,
   RouteInfo,
   SlotInfo,
+  SubscriptionDTO,
 } from './types';
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -35,6 +37,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export async function fetchMeta(): Promise<{
   slots: string[];
+  returnSlots: string[];
   stages: string[];
   hubs: PlaceSuggestion[];
 }> {
@@ -65,6 +68,7 @@ export async function fetchRouteQuote(params: {
   dropLng: number;
   count: number;
   slot: string;
+  returnTiffin?: boolean;
 }): Promise<{ route: RouteInfo; pricing: PricingBreakdown }> {
   return requestJson('/api/route', {
     method: 'POST',
@@ -174,4 +178,97 @@ export async function triggerTripSos(
 
 export async function fetchOpsOverview(): Promise<OpsOverview> {
   return requestJson('/api/ops/overview');
+}
+
+export async function createRazorpayTestOrder(payload: {
+  pickupLat: number;
+  pickupLng: number;
+  dropLat: number;
+  dropLng: number;
+  count: number;
+  slot: string;
+  returnTiffin?: boolean;
+  planName?: 'Weekly Tiffin' | 'Monthly Tiffin';
+}): Promise<RazorpayOrderDTO> {
+  return requestJson('/api/payments/razorpay/order', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function executeRazorpaySandboxPay(orderId: string): Promise<{
+  orderId: string;
+  paymentId: string;
+  signature: string;
+}> {
+  return requestJson('/api/payments/razorpay/sandbox-pay', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderId }),
+  });
+}
+
+export async function verifyRazorpayPayment(payload: {
+  orderId: string;
+  paymentId: string;
+  signature: string;
+}): Promise<{ verified: boolean; orderId: string; paymentId: string }> {
+  return requestJson('/api/payments/razorpay/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function createSubscription(
+  payload: Record<string, unknown>
+): Promise<{ subscription: SubscriptionDTO; token: string }> {
+  return requestJson('/api/subscriptions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchSubscription(
+  token: string
+): Promise<{ subscription: SubscriptionDTO }> {
+  return requestJson(`/api/subscriptions/${encodeURIComponent(token)}`);
+}
+
+export async function skipSubscriptionDay(
+  token: string,
+  date: string
+): Promise<{ subscription: SubscriptionDTO; skipped: boolean }> {
+  return requestJson(`/api/subscriptions/${encodeURIComponent(token)}/skip`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ date }),
+  });
+}
+
+export async function toggleSubscriptionPause(
+  token: string
+): Promise<{ subscription: SubscriptionDTO }> {
+  return requestJson(`/api/subscriptions/${encodeURIComponent(token)}/pause`, {
+    method: 'POST',
+  });
+}
+
+export async function dispatchSubscriptionOrder(
+  token: string,
+  date?: string
+): Promise<{
+  subscription: SubscriptionDTO;
+  booking: BookingDTO;
+  tokens: Required<BookingTokens>;
+  demoOtps: DemoOtps;
+  batch: BatchInfo;
+}> {
+  return requestJson(`/api/subscriptions/${encodeURIComponent(token)}/dispatch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(date ? { date } : {}),
+  });
 }

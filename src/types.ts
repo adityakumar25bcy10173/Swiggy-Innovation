@@ -22,6 +22,7 @@ export interface PricingBreakdown {
   baseFee: number;
   distanceFee: number;
   extraTiffinFee: number;
+  returnFee?: number;
   surgeFee: number;
   batchDiscount: number;
   total: number;
@@ -93,6 +94,11 @@ export interface BookingDTO {
   date: string;
   slot: string;
   count: number;
+  returnTiffin?: boolean;
+  returnSlot?: string;
+  subscriptionCode?: string | null;
+  paymentStatus?: string;
+  razorpayOrderId?: string | null;
   instructions: string;
   distanceKm: number;
   durationMin: number;
@@ -201,4 +207,45 @@ export interface OpsOverview {
     actorRole: string;
     createdAt: string;
   }[];
+}
+
+export interface SubscriptionDTO {
+  subCode: string;
+  planName: 'Weekly Tiffin' | 'Monthly Tiffin';
+  pickupAddress: string;
+  pickupDetails: string;
+  pickupName: string;
+  pickupPhoneMasked: string;
+  pickupLat: number;
+  pickupLng: number;
+  destinationName: string;
+  dropAddress: string;
+  recipientName: string;
+  recipientPhoneMasked: string;
+  dropLat: number;
+  dropLng: number;
+  slot: string;
+  count: number;
+  returnTiffin: boolean;
+  returnSlot: string;
+  startDate: string;
+  totalDays: number;
+  remainingCredits: number;
+  skippedDates: string[];
+  walletBalanceRupees: number;
+  status: 'active' | 'paused';
+  price: number;
+  paymentStatus: string;
+  razorpayOrderId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RazorpayOrderDTO {
+  mode: 'razorpay_live_test' | 'razorpay_sandbox';
+  keyId: string;
+  orderId: string;
+  amountPaise: number;
+  amountRupees: number;
+  currency: string;
 }
