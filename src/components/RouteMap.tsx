@@ -25,7 +25,7 @@ interface RouteMapProps {
 
 const CARTO_LIGHT = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
 const CARTO_DARK = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const OSM_FALLBACK = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_FALLBACK = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 function createHomeIcon() {
   return L.divIcon({
@@ -126,7 +126,11 @@ export function RouteMap({
     tile.on('tileerror', () => {
       tileErrorCountRef.current += 1;
       if (tileErrorCountRef.current === 4 && mapRef.current && tileRef.current) {
-        tileRef.current.setUrl(OSM_FALLBACK);
+        tileRef.current.remove();
+        tileRef.current = L.tileLayer(OSM_FALLBACK, {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 19,
+        }).addTo(mapRef.current);
       }
     });
     tileRef.current = tile;

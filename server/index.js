@@ -47,6 +47,7 @@ app.use(
           'blob:',
           'https://*.basemaps.cartocdn.com',
           'https://*.tile.openstreetmap.org',
+          'https://tile.openstreetmap.org',
         ],
         connectSrc: ["'self'"],
         objectSrc: ["'none'"],
