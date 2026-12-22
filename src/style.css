@@ -172,6 +172,74 @@ main {
   font-size: 10px;
 }
 
+.city-mega {
+  width: min(92vw, 470px);
+  padding: 10px;
+}
+
+.city-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 0 10px;
+  height: 36px;
+  margin-bottom: 8px;
+}
+
+.city-search-row svg {
+  color: var(--muted);
+  flex: none;
+}
+
+.city-search-row input {
+  border: 0;
+  background: transparent;
+  outline: none;
+  width: 100%;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.city-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  max-height: 290px;
+}
+
+.state-list,
+.cities-list {
+  overflow-y: auto;
+  max-height: 290px;
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  padding-right: 4px;
+}
+
+.state-list {
+  border-right: 1px solid var(--line);
+  padding-right: 8px;
+}
+
+.col-label {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  color: var(--muted);
+  padding: 4px 8px;
+}
+
+.state-list button em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--muted);
+}
+
 nav {
   display: flex;
   gap: 26px;
