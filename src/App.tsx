@@ -422,11 +422,10 @@ export default function App() {
           <ChevronDown size={14} />
         </button>
         <nav>
-          <a href="#book">Send Tiffin</a>
-          <a href="#architecture">System Design</a>
-          <a href="#plans">Plans</a>
+          <a href="#book">Order</a>
+          <a href="#plans">Dining</a>
           <a className="active" href="#top">
-            Live Map
+            Tiffin
           </a>
         </nav>
         <div className="navright">
