@@ -102,6 +102,10 @@ main {
   color: var(--orange);
 }
 
+.city-picker-wrap {
+  position: relative;
+}
+
 .location {
   border: 0;
   background: none;
@@ -110,10 +114,62 @@ main {
   gap: 6px;
   color: var(--muted);
   font-size: 13px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.location:hover {
+  background: var(--soft);
 }
 
 .location svg:first-child {
   color: var(--orange);
+}
+
+.city-state {
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.city-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 220px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: var(--shadow);
+  z-index: 60;
+  display: grid;
+  gap: 3px;
+}
+
+.city-dropdown button {
+  border: 0;
+  background: transparent;
+  padding: 8px 10px;
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  text-align: left;
+}
+
+.city-dropdown button:hover {
+  background: var(--soft);
+}
+
+.city-dropdown button.active {
+  background: var(--soft);
+  color: var(--orange);
+}
+
+.city-dropdown small {
+  color: var(--muted);
+  font-size: 10px;
 }
 
 nav {

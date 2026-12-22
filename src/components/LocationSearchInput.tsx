@@ -9,6 +9,8 @@ interface Props {
   placeholder: string;
   required?: boolean;
   presets: PlaceSuggestion[];
+  biasLat?: number;
+  biasLng?: number;
   onChange: (value: string) => void;
   onSelectPlace: (place: PlaceSuggestion) => void;
 }
@@ -19,6 +21,8 @@ export function LocationSearchInput({
   placeholder,
   required = true,
   presets,
+  biasLat = 12.9716,
+  biasLng = 77.5946,
   onChange,
   onSelectPlace,
 }: Props) {
@@ -54,7 +58,7 @@ export function LocationSearchInput({
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await geocodeAddress(trimmed, 12.9716, 77.5946);
+        const res = await geocodeAddress(trimmed, biasLat, biasLng);
         setResults(res.results.length ? res.results : presets.slice(0, 4));
       } catch {
         setResults(
@@ -66,7 +70,7 @@ export function LocationSearchInput({
     }, 280);
 
     return () => clearTimeout(timer);
-  }, [value, open, presets]);
+  }, [value, open, presets, biasLat, biasLng]);
 
   function handlePick(place: PlaceSuggestion) {
     skipNextFetchRef.current = true;

@@ -53,49 +53,124 @@ const DEFAULT_SLOTS = [
   '1:00 PM – 1:30 PM',
 ];
 
+interface CityOption {
+  id: string;
+  city: string;
+  state: string;
+  lat: number;
+  lng: number;
+  homes: PlaceSuggestion[];
+  campuses: PlaceSuggestion[];
+}
+
+const CITY_OPTIONS: CityOption[] = [
+  {
+    id: 'bengaluru',
+    city: 'Bengaluru',
+    state: 'Karnataka',
+    lat: 12.9716,
+    lng: 77.5946,
+    homes: [
+      { name: 'Indiranagar 12th Main', label: 'Indiranagar 12th Main, Bengaluru', lat: 12.9719, lng: 77.6412, kind: 'home' },
+      { name: 'Koramangala 4th Block', label: 'Koramangala 4th Block, Bengaluru', lat: 12.9352, lng: 77.6245, kind: 'home' },
+      { name: 'Jayanagar 4th Block', label: 'Jayanagar 4th Block, Bengaluru', lat: 12.9255, lng: 77.5838, kind: 'home' },
+    ],
+    campuses: [
+      { name: 'Christ University Central Campus', label: 'Christ University, Hosur Road, Bengaluru', lat: 12.9345, lng: 77.6061, kind: 'campus' },
+      { name: 'RV College of Engineering', label: 'RV College of Engineering, Mysore Rd, Bengaluru', lat: 12.9237, lng: 77.4987, kind: 'campus' },
+      { name: 'IISc Main Gate', label: 'Indian Institute of Science, Malleshwaram, Bengaluru', lat: 13.0219, lng: 77.5671, kind: 'campus' },
+    ],
+  },
+  {
+    id: 'mumbai',
+    city: 'Mumbai',
+    state: 'Maharashtra',
+    lat: 19.076,
+    lng: 72.8777,
+    homes: [
+      { name: 'Bandra West', label: 'Pali Hill, Bandra West, Mumbai', lat: 19.0607, lng: 72.8266, kind: 'home' },
+      { name: 'Dadar East', label: 'Hindu Colony, Dadar East, Mumbai', lat: 19.0178, lng: 72.8478, kind: 'home' },
+      { name: 'Powai Hiranandani', label: 'Hiranandani Gardens, Powai, Mumbai', lat: 19.1197, lng: 72.9051, kind: 'home' },
+    ],
+    campuses: [
+      { name: 'IIT Bombay', label: 'IIT Bombay Main Gate, Powai, Mumbai', lat: 19.1334, lng: 72.9133, kind: 'campus' },
+      { name: "St. Xavier's College", label: "St. Xavier's College, Fort, Mumbai", lat: 18.9426, lng: 72.8312, kind: 'campus' },
+      { name: 'BKC Financial Hub', label: 'Bandra Kurla Complex, Mumbai', lat: 19.0653, lng: 72.868, kind: 'campus' },
+    ],
+  },
+  {
+    id: 'delhi',
+    city: 'New Delhi',
+    state: 'Delhi NCR',
+    lat: 28.6139,
+    lng: 77.209,
+    homes: [
+      { name: 'Lajpat Nagar II', label: 'Lajpat Nagar II, New Delhi', lat: 28.5677, lng: 77.2433, kind: 'home' },
+      { name: 'Hauz Khas', label: 'Hauz Khas Enclave, New Delhi', lat: 28.5494, lng: 77.2001, kind: 'home' },
+      { name: 'Rohini Sector 7', label: 'Rohini Sector 7, New Delhi', lat: 28.7097, lng: 77.1157, kind: 'home' },
+    ],
+    campuses: [
+      { name: 'DU North Campus', label: 'Delhi University North Campus, New Delhi', lat: 28.6892, lng: 77.2106, kind: 'campus' },
+      { name: 'IIT Delhi', label: 'IIT Delhi Main Gate, Hauz Khas, New Delhi', lat: 28.545, lng: 77.1926, kind: 'campus' },
+      { name: 'Connaught Place', label: 'Connaught Place Inner Circle, New Delhi', lat: 28.6315, lng: 77.2167, kind: 'campus' },
+    ],
+  },
+  {
+    id: 'hyderabad',
+    city: 'Hyderabad',
+    state: 'Telangana',
+    lat: 17.385,
+    lng: 78.4867,
+    homes: [
+      { name: 'Banjara Hills', label: 'Road No 12, Banjara Hills, Hyderabad', lat: 17.4156, lng: 78.4347, kind: 'home' },
+      { name: 'Madhapur', label: 'Ayyappa Society, Madhapur, Hyderabad', lat: 17.4483, lng: 78.3915, kind: 'home' },
+      { name: 'Kukatpally', label: 'KPHB Colony, Kukatpally, Hyderabad', lat: 17.4948, lng: 78.3996, kind: 'home' },
+    ],
+    campuses: [
+      { name: 'IIIT Hyderabad', label: 'IIIT Hyderabad, Gachibowli, Hyderabad', lat: 17.4455, lng: 78.3489, kind: 'campus' },
+      { name: 'HITEC City', label: 'Cyber Towers, HITEC City, Hyderabad', lat: 17.4504, lng: 78.3812, kind: 'campus' },
+      { name: 'Osmania University', label: 'Osmania University, Tarnaka, Hyderabad', lat: 17.414, lng: 78.5287, kind: 'campus' },
+    ],
+  },
+  {
+    id: 'pune',
+    city: 'Pune',
+    state: 'Maharashtra',
+    lat: 18.5204,
+    lng: 73.8567,
+    homes: [
+      { name: 'Kothrud', label: 'Paud Road, Kothrud, Pune', lat: 18.5074, lng: 73.8077, kind: 'home' },
+      { name: 'Kalyani Nagar', label: 'Central Ave, Kalyani Nagar, Pune', lat: 18.5463, lng: 73.9033, kind: 'home' },
+      { name: 'Baner', label: 'Baner Road, Pune', lat: 18.559, lng: 73.7868, kind: 'home' },
+    ],
+    campuses: [
+      { name: 'COEP University', label: 'COEP Technological University, Shivajinagar, Pune', lat: 18.5293, lng: 73.8565, kind: 'campus' },
+      { name: 'Symbiosis Viman Nagar', label: 'Symbiosis Campus, Viman Nagar, Pune', lat: 18.5679, lng: 73.9143, kind: 'campus' },
+      { name: 'Hinjewadi Phase 1', label: 'Rajiv Gandhi Infotech Park, Hinjewadi, Pune', lat: 18.5913, lng: 73.7389, kind: 'campus' },
+    ],
+  },
+  {
+    id: 'chennai',
+    city: 'Chennai',
+    state: 'Tamil Nadu',
+    lat: 13.0827,
+    lng: 80.2707,
+    homes: [
+      { name: 'Adyar', label: 'Gandhi Nagar, Adyar, Chennai', lat: 13.0012, lng: 80.2565, kind: 'home' },
+      { name: 'Anna Nagar', label: '2nd Avenue, Anna Nagar, Chennai', lat: 13.085, lng: 80.2101, kind: 'home' },
+      { name: 'T. Nagar', label: 'Usman Road, T. Nagar, Chennai', lat: 13.0418, lng: 80.2341, kind: 'home' },
+    ],
+    campuses: [
+      { name: 'IIT Madras', label: 'IIT Madras Gajendra Circle, Adyar, Chennai', lat: 12.9915, lng: 80.2337, kind: 'campus' },
+      { name: 'Anna University', label: 'Anna University, Guindy, Chennai', lat: 13.0111, lng: 80.2363, kind: 'campus' },
+      { name: 'Tidel Park', label: 'Tidel Park, Taramani, Chennai', lat: 12.9896, lng: 80.2485, kind: 'campus' },
+    ],
+  },
+];
+
 const DEFAULT_HUBS: PlaceSuggestion[] = [
-  {
-    name: 'Indiranagar 12th Main',
-    label: 'Indiranagar 12th Main, Bengaluru',
-    lat: 12.9719,
-    lng: 77.6412,
-    kind: 'home',
-  },
-  {
-    name: 'Koramangala 4th Block',
-    label: 'Koramangala 4th Block, Bengaluru',
-    lat: 12.9352,
-    lng: 77.6245,
-    kind: 'home',
-  },
-  {
-    name: 'Jayanagar 4th Block',
-    label: 'Jayanagar 4th Block, Bengaluru',
-    lat: 12.9255,
-    lng: 77.5838,
-    kind: 'home',
-  },
-  {
-    name: 'Christ University Central Campus',
-    label: 'Christ University, Hosur Road, Bengaluru',
-    lat: 12.9345,
-    lng: 77.6061,
-    kind: 'campus',
-  },
-  {
-    name: 'RV College of Engineering',
-    label: 'RV College of Engineering, Mysore Rd, Bengaluru',
-    lat: 12.9237,
-    lng: 77.4987,
-    kind: 'campus',
-  },
-  {
-    name: 'IISc Main Gate',
-    label: 'Indian Institute of Science, Malleshwaram, Bengaluru',
-    lat: 13.0219,
-    lng: 77.5671,
-    kind: 'campus',
-  },
+  ...CITY_OPTIONS[0].homes,
+  ...CITY_OPTIONS[0].campuses,
 ];
 
 const STEPS: [string, string, string, typeof Heart][] = [
@@ -133,10 +208,11 @@ const SESSION_STORAGE_KEY = 'tiffinSession';
 
 export default function App() {
   const [dark, setDark] = useState(false);
+  const [selectedCity, setSelectedCity] = useState<CityOption>(CITY_OPTIONS[0]);
+  const [cityMenuOpen, setCityMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [opsOpen, setOpsOpen] = useState(false);
   const [slots, setSlots] = useState<string[]>(DEFAULT_SLOTS);
-  const [hubs, setHubs] = useState<PlaceSuggestion[]>(DEFAULT_HUBS);
   const [slotInfo, setSlotInfo] = useState<SlotInfo[]>([]);
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
@@ -223,12 +299,11 @@ export default function App() {
     }
   }, [session]);
 
-  // Load metadata (slots + curated hubs)
+  // Load metadata (slots)
   useEffect(() => {
     fetchMeta()
       .then((meta) => {
         if (meta.slots?.length) setSlots(meta.slots);
-        if (meta.hubs?.length) setHubs(meta.hubs);
       })
       .catch(() => {
         // Keep local defaults gracefully
@@ -321,9 +396,28 @@ export default function App() {
     };
   }, [form.date, form.pickupLat, form.pickupLng, booking?.orderCode]);
 
-  const homePresets = useMemo(() => hubs.filter((h) => h.kind !== 'campus'), [hubs]);
-  const campusPresets = useMemo(() => hubs.filter((h) => h.kind === 'campus'), [hubs]);
+  const homePresets = useMemo(() => selectedCity.homes, [selectedCity]);
+  const campusPresets = useMemo(() => selectedCity.campuses, [selectedCity]);
   const singleDeliveryBase = useMemo(() => pricing.baseFee + pricing.distanceFee, [pricing.baseFee, pricing.distanceFee]);
+
+  function handleSelectCity(city: CityOption) {
+    setSelectedCity(city);
+    setCityMenuOpen(false);
+    const defaultHome = city.homes[0];
+    const defaultCampus = city.campuses[0];
+    setForm((prev) => ({
+      ...prev,
+      pickupAddress: defaultHome.label,
+      pickupLat: defaultHome.lat,
+      pickupLng: defaultHome.lng,
+      destinationName: defaultCampus.name,
+      dropAddress: defaultCampus.label,
+      dropLat: defaultCampus.lat,
+      dropLng: defaultCampus.lng,
+    }));
+    idempotencyKeyRef.current = newIdempotencyKey();
+    notify(`Switched to ${city.city}, ${city.state}`);
+  }
 
   function updateField<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -416,11 +510,37 @@ export default function App() {
             swiggy<span className="orange">tiffin</span>
           </span>
         </a>
-        <button className="location" onClick={() => notify('Live OSRM routing across Bengaluru')}>
-          <MapPin size={16} />
-          <span>Bengaluru</span>
-          <ChevronDown size={14} />
-        </button>
+        <div className="city-picker-wrap">
+          <button
+            type="button"
+            className="location"
+            aria-expanded={cityMenuOpen}
+            onClick={() => setCityMenuOpen((o) => !o)}
+          >
+            <MapPin size={16} />
+            <span>
+              {selectedCity.city}
+              <small className="city-state">, {selectedCity.state}</small>
+            </span>
+            <ChevronDown size={14} />
+          </button>
+          {cityMenuOpen && (
+            <div className="city-dropdown" role="menu">
+              {CITY_OPTIONS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="menuitem"
+                  className={selectedCity.id === c.id ? 'active' : ''}
+                  onClick={() => handleSelectCity(c)}
+                >
+                  <b>{c.city}</b>
+                  <small>{c.state}</small>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <nav>
           <a href="#book">Order</a>
           <a href="#plans">Dining</a>
@@ -673,6 +793,8 @@ export default function App() {
                   value={form.pickupAddress}
                   placeholder="Search area or street"
                   presets={homePresets}
+                  biasLat={selectedCity.lat}
+                  biasLng={selectedCity.lng}
                   onChange={(v) => updateField('pickupAddress', v)}
                   onSelectPlace={(p) =>
                     setForm((f) => ({
@@ -763,6 +885,8 @@ export default function App() {
                   value={form.dropAddress}
                   placeholder="Search campus or tech park"
                   presets={campusPresets}
+                  biasLat={selectedCity.lat}
+                  biasLng={selectedCity.lng}
                   onChange={(v) => updateField('dropAddress', v)}
                   onSelectPlace={(p) =>
                     setForm((f) => ({

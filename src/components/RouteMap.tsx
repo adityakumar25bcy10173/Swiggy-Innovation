@@ -26,6 +26,7 @@ interface RouteMapProps {
 const CARTO_LIGHT = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
 const CARTO_DARK = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
 const OSM_FALLBACK = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ESRI_FALLBACK = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
 
 function createHomeIcon() {
   return L.divIcon({
@@ -118,21 +119,35 @@ export function RouteMap({
     });
     mapRef.current = map;
 
+    const attachTileFallback = (layer: L.TileLayer, tier: number) => {
+      let errors = 0;
+      layer.on('tileerror', () => {
+        errors += 1;
+        if (errors !== 3 || !mapRef.current || tileRef.current !== layer) return;
+        layer.remove();
+        if (tier === 1) {
+          const osm = L.tileLayer(OSM_FALLBACK, {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19,
+          }).addTo(mapRef.current);
+          tileRef.current = osm;
+          attachTileFallback(osm, 2);
+        } else if (tier === 2) {
+          const esri = L.tileLayer(ESRI_FALLBACK, {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 18,
+          }).addTo(mapRef.current);
+          tileRef.current = esri;
+        }
+      });
+    };
+
     const tile = L.tileLayer(dark ? CARTO_DARK : CARTO_LIGHT, {
       attribution: '&copy; OpenStreetMap &copy; CARTO',
       subdomains: 'abcd',
       maxZoom: 19,
     }).addTo(map);
-    tile.on('tileerror', () => {
-      tileErrorCountRef.current += 1;
-      if (tileErrorCountRef.current === 4 && mapRef.current && tileRef.current) {
-        tileRef.current.remove();
-        tileRef.current = L.tileLayer(OSM_FALLBACK, {
-          attribution: '&copy; OpenStreetMap contributors',
-          maxZoom: 19,
-        }).addTo(mapRef.current);
-      }
-    });
+    attachTileFallback(tile, 1);
     tileRef.current = tile;
 
     travelledRef.current = L.polyline([], {
@@ -193,8 +208,17 @@ export function RouteMap({
       fitRouteBounds();
     }, 140);
 
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            map.invalidateSize();
+          })
+        : null;
+    ro?.observe(el);
+
     return () => {
       clearTimeout(resizeTimer);
+      ro?.disconnect();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       map.remove();
       mapRef.current = null;

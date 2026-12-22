@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { BENGALURU_HUBS, SLOTS, STAGES } from './lib/constants.js';
+import { BENGALURU_HUBS, CITIES, SLOTS, STAGES } from './lib/constants.js';
 import { eventHub } from './lib/events.js';
 import { calculateFare, PRICING_CONFIG } from './lib/pricing.js';
 import { geocodePlaces, getRoutingHealth, resolveRoute } from './lib/routing.js';
@@ -35,6 +35,7 @@ app.set('trust proxy', 1);
 app.use(
   helmet({
     crossOriginEmbedderPolicy: false,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
@@ -48,6 +49,7 @@ app.use(
           'https://*.basemaps.cartocdn.com',
           'https://*.tile.openstreetmap.org',
           'https://tile.openstreetmap.org',
+          'https://server.arcgisonline.com',
         ],
         connectSrc: ["'self'"],
         objectSrc: ["'none'"],
@@ -230,6 +232,7 @@ app.get('/api/meta', (_req, res) => {
     slots: SLOTS,
     stages: STAGES,
     pricing: PRICING_CONFIG,
+    cities: CITIES,
     hubs: BENGALURU_HUBS,
   });
 });
